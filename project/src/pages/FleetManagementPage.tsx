@@ -231,7 +231,7 @@ export default function FleetManagementPage() {
         <Metric icon={<Building2 size={18}/>} label="Fleet organisations" value={fleets.length}/>
         <Metric icon={<CarFront size={18}/>} label="Vehicles registered" value={vehicles.length}/>
         <Metric icon={<Users size={18}/>} label="Active Driver assignments" value={assignments.filter(row=>row.status==='active').length}/>
-        <Metric icon={<MapPin size={18}/>} label="Drivers online now" value={onlineDrivers}/>
+        <Metric icon={<MapPin size={18}/>} label="Selected fleet online drivers" value={onlineDrivers}/>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
