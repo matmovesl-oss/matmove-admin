@@ -331,7 +331,7 @@ function Toolbar({title,action,onClick}:{title:string;action:string;onClick:()=>
 }
 function Status({value}:{value:string}){
   const positive=['active','online','completed','accepted'].includes(value);
-  return <span className={"inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold capitalize " + (positive?'bg-emerald-100 text-emerald-800':'bg-slate-100 text-slate-600')}>{value.replaceAll('_',' ')}</span>;
+  return <span className={"inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold capitalize " + (positive?'bg-emerald-100 text-emerald-800':'bg-slate-100 text-slate-600')}>{value.replace(/_/g, ' ')}</span>;
 }
 function Empty({text}:{text:string}){return <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">{text}</p>;}
 function Modal({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){
