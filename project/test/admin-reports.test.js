@@ -142,3 +142,11 @@ test('cancelling or switching identity stops full-history collection before furt
  const switched=await browserClient([browserPage(false)],{changeIdentity:true});
  await assert.rejects(switched.module.loadCompleteReport({userId:actor,report:definition}),/account changed/);assert.equal(switched.requests(),1);
 });
+test('platform fee trend migration includes released digital, settled cash and completed merchant fees',async()=>{
+ const migration=await readFile(new URL('../supabase/migrations/20261128173000_matmove_admin_dashboard_cash_fee_trends_v1.sql',import.meta.url),'utf8');
+ assert.match(migration,/r\.state\s*=\s*'released'/);
+ assert.match(migration,/c\.status\s*=\s*'settled'\s+and\s+c\.currency\s*=\s*'SLE'/);
+ assert.match(migration,/m\.state\s*=\s*'completed'/);
+ assert.match(migration,/grant execute on function public\.matmove_admin_dashboard_trends\(uuid, text\) to service_role/i);
+ assert.match(migration,/revoke all on function public\.matmove_admin_dashboard_trends\(uuid, text\) from public, anon, authenticated/i);
+});
