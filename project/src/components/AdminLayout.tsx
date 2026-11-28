@@ -129,6 +129,15 @@ export default function AdminLayout({
 }: AdminLayoutProps) {
   const location = useLocation();
   const access = useAdminAccess();
+  const liveUserId = access?.id || '';
+  const liveActive = access?.is_active === true;
+  const liveCanDispatch = canAccess(access, 'dispatch');
+  const liveCanCustomers = canAccess(access, 'customers');
+  const liveCanKyc = canAccess(access, 'kyc');
+  const liveCanFinancials = canAccess(access, 'financials');
+  const liveCanTransactions = canAccess(access, 'transactions');
+  const liveCanPayouts = canAccess(access, 'payouts');
+  const liveCanSupport = canAccess(access, 'support');
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -211,15 +220,6 @@ export default function AdminLayout({
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const owner = access?.is_active === true && access?.is_owner === true;
-  const liveUserId = access?.id || '';
-  const liveActive = access?.is_active === true;
-  const liveCanDispatch = canAccess(access, 'dispatch');
-  const liveCanCustomers = canAccess(access, 'customers');
-  const liveCanKyc = canAccess(access, 'kyc');
-  const liveCanFinancials = canAccess(access, 'financials');
-  const liveCanTransactions = canAccess(access, 'transactions');
-  const liveCanPayouts = canAccess(access, 'payouts');
-  const liveCanSupport = canAccess(access, 'support');
 
   async function handleSignOut() {
     if (signingOut) return;
