@@ -162,7 +162,7 @@ export default function AdminLayout({
       return;
     }
     const channel = supabase.channel('matmove-admin-live-' + liveUserId);
-    const timers: ReturnType<typeof window.setTimeout>[] = [];
+    const timers: number[] = [];
     let subscriptions = 0;
     const notify = (label: string, path: string) => {
       const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
