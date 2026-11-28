@@ -66,6 +66,10 @@ test('inviting an existing MatMove account grants only a fleet membership and do
       upsert(value,options){
         tableOps.push({table,op:'upsert',value,options});
         return {select(columns){tableOps.push({table,op:'select-after-upsert',columns});return {single:async()=>({data:membership,error:null})};}};
+      },
+      insert(value){
+        tableOps.push({table,op:'insert',value});
+        return Promise.resolve({data:null,error:null});
       }
     };
     return q;
@@ -93,6 +97,9 @@ test('inviting an existing MatMove account grants only a fleet membership and do
   assert.equal(save.value.status,'active');
   assert.equal(save.value.requires_password_setup,false);
   assert.equal(save.value.invited_by,ownerId);
+  const audit=tableOps.find(op=>op.table==='matmove_fleet_audit_events'&&op.op==='insert');
+  assert.equal(audit.value.actor_id,ownerId);
+  assert.equal(audit.value.action,'FLEET_MANAGER_INVITED');
   assert.equal(tableOps.some(op=>op.table==='profiles'&&['update','upsert','insert','delete'].includes(op.op)),false);
 });
 
