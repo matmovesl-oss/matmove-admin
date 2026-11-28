@@ -35,6 +35,7 @@ const AppReleasePage = lazy(() => import('./pages/AppReleasePage'));
 const AdminSecurityPage = lazy(() => import('./pages/AdminSecurityPage'));
 const FleetManagementPage = lazy(() => import('./pages/FleetManagementPage'));
 const FleetManagerConsole = lazy(() => import('./pages/FleetManagerConsole'));
+const FleetDesignPreviewPage = lazy(() => import('./pages/FleetDesignPreviewPage'));
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import LoginPage from './pages/LoginPage';
@@ -108,6 +109,7 @@ function Console({session,recovery,onRecoveryDone}:{session:any;recovery:boolean
  <Route path="/staff" element={<Gate access={access} section="staff"><StaffGovernancePage/></Gate>}/>
  <Route path="/security" element={<AdminSecurityPage/>}/>
  <Route path="/fleet" element={access.is_owner?<FleetManagementPage/>:<Denied message="Fleet organisation administration is reserved for the Main Owner."/>}/>
+ <Route path="/fleet-preview" element={access.is_owner?<FleetDesignPreviewPage/>:<Denied message="Fleet design previews are reserved for the Main Owner."/>}/>
   <Route path="/app-releases" element={<Gate access={access} section="staff"><AppReleasePage/></Gate>}/>
  <Route path="/logs" element={<Gate access={access} section="logs"><LogsPage/></Gate>}/>
  <Route path="/audit" element={<Gate access={access} section="logs"><AuditPage/></Gate>}/>
