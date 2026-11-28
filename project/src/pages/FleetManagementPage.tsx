@@ -19,6 +19,10 @@ type Manager = {
   id: string; fleet_id: string; user_id: string; email?: string | null; full_name?: string | null;
   phone?: string | null; status: string; requires_password_setup: boolean;
 };
+type InviteRow = {
+  id: string; fleet_id: string; driver_id: string; vehicle_id: string;
+  driver_phone_snapshot: string; status: string; created_at: string; responded_at?: string | null;
+};
 type DriverRow = {
   assignmentId: string; driverId: string; name: string; phone?: string | null;
   isOnline: boolean; lastSeenAt?: string | null; latitude?: number | null; longitude?: number | null;
@@ -43,6 +47,7 @@ export default function FleetManagementPage() {
   const [vehicles,setVehicles] = useState<Vehicle[]>([]);
   const [managers,setManagers] = useState<Manager[]>([]);
   const [assignments,setAssignments] = useState<any[]>([]);
+  const [invitations,setInvitations] = useState<InviteRow[]>([]);
   const [drivers,setDrivers] = useState<DriverRow[]>([]);
   const [trips,setTrips] = useState<TripRow[]>([]);
   const [selectedFleetId,setSelectedFleetId] = useState('');
@@ -74,6 +79,7 @@ export default function FleetManagementPage() {
   const fleetVehicles = useMemo(()=>vehicles.filter(vehicle=>vehicle.fleet_id===selectedFleetId),[vehicles,selectedFleetId]);
   const fleetManagers = useMemo(()=>managers.filter(manager=>manager.fleet_id===selectedFleetId),[managers,selectedFleetId]);
   const fleetAssignments = useMemo(()=>assignments.filter(item=>item.fleet_id===selectedFleetId),[assignments,selectedFleetId]);
+  const fleetInvitations = useMemo(()=>invitations.filter(item=>item.fleet_id===selectedFleetId),[invitations,selectedFleetId]);
   const onlineDrivers = drivers.filter(driver=>driver.isOnline).length;
 
   const refresh = useCallback(async () => {
@@ -86,6 +92,7 @@ export default function FleetManagementPage() {
       setVehicles(Array.isArray(body.vehicles)?body.vehicles:[]);
       setManagers(Array.isArray(body.managers)?body.managers:[]);
       setAssignments(Array.isArray(body.assignments)?body.assignments:[]);
+      setInvitations(Array.isArray(body.invitations)?body.invitations:[]);
       setSelectedFleetId(current => current && body.fleets.some((fleet:Fleet)=>fleet.id===current)
         ? current
         : body.fleets[0]?.id || '');
@@ -279,6 +286,11 @@ export default function FleetManagementPage() {
               <Toolbar title="Assigned Drivers" onClick={()=>setShowDriver(true)} action="Invite Driver"/>
               <div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Driver</th><th>Vehicle</th><th>Availability</th><th>Location</th><th>Active trip</th></tr></thead><tbody>{drivers.map(d=><tr key={d.assignmentId} className="border-b last:border-0"><td className="py-3"><div className="font-bold">{d.name||'Driver'}</div><div className="text-xs text-slate-500">{d.phone||'—'}</div></td><td>{d.registrationNumber}<div className="text-xs text-slate-500">{d.vehicleType}</div></td><td><Status value={d.isOnline?'online':'offline'}/></td><td className="text-xs">{d.isOnline&&d.latitude!=null&&d.longitude!=null?Number(d.latitude).toFixed(4)+', '+Number(d.longitude).toFixed(4):'Location hidden'}</td><td className="text-xs">{d.activeBookingId?'Active':'—'}</td></tr>)}</tbody></table></div>
               {!drivers.length&&<Empty text="No Drivers have accepted a fleet assignment yet. Invite them using their registered MatMove phone number."/>}
+              <div className="mt-6 border-t pt-4">
+                <h3 className="mb-3 font-bold text-slate-900">Driver invitations</h3>
+                <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Driver phone</th><th>Vehicle</th><th>Invitation sent</th><th>Status</th></tr></thead><tbody>{fleetInvitations.map(invite=>{const vehicle=fleetVehicles.find(v=>v.id===invite.vehicle_id);return <tr key={invite.id} className="border-b last:border-0"><td className="py-3 font-semibold">{invite.driver_phone_snapshot}</td><td>{vehicle?.registration_number||'Vehicle unavailable'}<div className="text-xs text-slate-500">{vehicle?.vehicle_type||''}</div></td><td className="text-xs">{new Date(invite.created_at).toLocaleString()}</td><td><Status value={invite.status}/></td></tr>;})}</tbody></table></div>
+                {!fleetInvitations.length&&<Empty text="No invitations have been sent for this fleet."/>}
+              </div>
             </div>}
 
             {tab==='trips'&&<div className="mt-5">
