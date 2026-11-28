@@ -917,7 +917,6 @@ $function$;
 -- Driver status and fleet attribution are captured only after a driver assignment
 -- has been accepted. Previous completed bookings are deliberately not backfilled.
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
 
 create or replace function private.matmove_fleet_capture_booking_assignment()
 returns trigger
