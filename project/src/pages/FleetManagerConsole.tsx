@@ -20,6 +20,10 @@ type Trip = {
   destination: string; status: string; createdAt: string; fareSle?: number | null;
   driverEarningsSle?: number | null;
 };
+type DriverInvite = {
+  id: string; status: string; driver_phone_snapshot: string; vehicle_id: string;
+  created_at: string; responded_at?: string | null;
+};
 const money = (value?:number|null) => value==null ? '—' : 'SLE ' + Number(value).toLocaleString('en-SL',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fleetTabs = [['overview','Overview'],['vehicles','Vehicles'],['drivers','Drivers'],['trips','Trips']] as const;
 
@@ -195,6 +199,7 @@ function FleetManagerWorkspace({
   const [dashboard,setDashboard]=useState<any>(null);
   const [vehicles,setVehicles]=useState<Vehicle[]>([]);
   const [drivers,setDrivers]=useState<Driver[]>([]);
+  const [invites,setInvites]=useState<DriverInvite[]>([]);
   const [trips,setTrips]=useState<Trip[]>([]);
   const [loading,setLoading]=useState(false);
   const [working,setWorking]=useState(false);
@@ -213,20 +218,23 @@ function FleetManagerWorkspace({
     if(!current?.fleetId)return;
     setLoading(true);setError('');
     try{
-      const [dash,vehicleRows,driverRows,tripRows]=await Promise.all([
+      const [dash,vehicleRows,driverRows,tripRows,inviteRows]=await Promise.all([
         supabase.rpc('matmove_fleet_dashboard',{p_fleet_id:current.fleetId}),
         supabase.from('matmove_fleet_vehicles').select('id,fleet_id,registration_number,vehicle_type,make,model,colour,status').eq('fleet_id',current.fleetId).order('created_at',{ascending:false}),
         supabase.rpc('matmove_fleet_driver_status',{p_fleet_id:current.fleetId}),
-        supabase.rpc('matmove_fleet_trips',{p_fleet_id:current.fleetId,p_limit:100})
+        supabase.rpc('matmove_fleet_trips',{p_fleet_id:current.fleetId,p_limit:100}),
+        supabase.from('matmove_fleet_driver_invites').select('id,status,driver_phone_snapshot,vehicle_id,created_at,responded_at').eq('fleet_id',current.fleetId).order('created_at',{ascending:false}).limit(50)
       ]);
       if(dash.error)throw dash.error;
       if(vehicleRows.error)throw vehicleRows.error;
       if(driverRows.error)throw driverRows.error;
       if(tripRows.error)throw tripRows.error;
+      if(inviteRows.error)throw inviteRows.error;
       setDashboard(dash.data||null);
       setVehicles(vehicleRows.data||[]);
       setDrivers(Array.isArray(driverRows.data)?driverRows.data:[]);
       setTrips(Array.isArray(tripRows.data)?tripRows.data:[]);
+      setInvites(Array.isArray(inviteRows.data)?inviteRows.data:[]);
     }catch(e){setError(e instanceof Error?e.message:'Your fleet dashboard could not be loaded.');}
     finally{setLoading(false);}
   },[current?.fleetId]);
@@ -312,7 +320,13 @@ function FleetManagerWorkspace({
 
         {tab==='vehicles'&&<section className="rounded-2xl border bg-white p-5"><Toolbar title="My vehicles" onClick={()=>setShowVehicle(true)} action="Add vehicle"/><div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Registration</th><th>Type</th><th>Make / Model</th><th>Status</th></tr></thead><tbody>{vehicles.map(v=><tr key={v.id} className="border-b last:border-0"><td className="py-3 font-bold">{v.registration_number}</td><td>{v.vehicle_type}</td><td>{[v.make,v.model].filter(Boolean).join(' ')||'—'}</td><td><Status value={v.status}/></td></tr>)}</tbody></table></div>{vehicles.length===0&&<Empty text="No vehicles registered in this fleet yet."/ >}</section>}
 
-        {tab==='drivers'&&<section className="rounded-2xl border bg-white p-5"><Toolbar title="Assigned Drivers" onClick={()=>setShowInvite(true)} action="Invite Driver"/><div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Driver</th><th>Vehicle</th><th>Status</th><th>Location</th><th>Action</th></tr></thead><tbody>{drivers.map(d=><tr key={d.assignmentId} className="border-b last:border-0"><td className="py-3"><strong>{d.name||'Driver'}</strong><p className="text-xs text-slate-500">{d.phone||'—'}</p></td><td>{d.registrationNumber}<p className="text-xs text-slate-500">{d.vehicleType}</p></td><td><Status value={d.isOnline?'online':'offline'}/></td><td className="text-xs">{d.isOnline&&d.latitude!=null&&d.longitude!=null?Number(d.latitude).toFixed(4)+', '+Number(d.longitude).toFixed(4):'Hidden while offline'}</td><td><button type="button" disabled={working||!!d.activeBookingId} onClick={()=>void endAssignment(d)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-40">End assignment</button></td></tr>)}</tbody></table></div>{drivers.length===0&&<Empty text="Invite an approved MatMove Driver by their registered phone number. They choose whether to accept."/ >}</section>}
+        {tab==='drivers'&&<section className="rounded-2xl border bg-white p-5"><Toolbar title="Assigned Drivers" onClick={()=>setShowInvite(true)} action="Invite Driver"/><div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Driver</th><th>Vehicle</th><th>Status</th><th>Location</th><th>Action</th></tr></thead><tbody>{drivers.map(d=><tr key={d.assignmentId} className="border-b last:border-0"><td className="py-3"><strong>{d.name||'Driver'}</strong><p className="text-xs text-slate-500">{d.phone||'—'}</p></td><td>{d.registrationNumber}<p className="text-xs text-slate-500">{d.vehicleType}</p></td><td><Status value={d.isOnline?'online':'offline'}/></td><td className="text-xs">{d.isOnline&&d.latitude!=null&&d.longitude!=null?Number(d.latitude).toFixed(4)+', '+Number(d.longitude).toFixed(4):'Hidden while offline'}</td><td><button type="button" disabled={working||!!d.activeBookingId} onClick={()=>void endAssignment(d)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-40">End assignment</button></td></tr>)}</tbody></table></div>{drivers.length===0&&<Empty text="Invite an approved MatMove Driver by their registered phone number. They choose whether to accept."/ >}
+          <div className="mt-6 border-t pt-4">
+            <h3 className="mb-3 font-bold">Driver invitations</h3>
+            <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Driver phone</th><th>Vehicle</th><th>Sent</th><th>Status</th></tr></thead><tbody>{invites.map(invite=>{const vehicle=vehicles.find(row=>row.id===invite.vehicle_id);return <tr key={invite.id} className="border-b last:border-0"><td className="py-3 font-semibold">{invite.driver_phone_snapshot}</td><td>{vehicle?.registration_number||'Vehicle unavailable'}<p className="text-xs text-slate-500">{vehicle?.vehicle_type||''}</p></td><td className="text-xs">{new Date(invite.created_at).toLocaleString()}</td><td><Status value={invite.status}/></td></tr>;})}</tbody></table></div>
+            {invites.length===0&&<Empty text="No driver invitations have been sent for this fleet yet."/ >}
+          </div>
+        </section>}
 
         {tab==='trips'&&<section className="rounded-2xl border bg-white p-5"><Toolbar title="Fleet trips" onClick={()=>void refresh()} action="Refresh"/><div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Date</th><th>Driver / Vehicle</th><th>Route</th><th>Status</th><th>Fare</th><th>Driver earnings</th></tr></thead><tbody>{trips.map(t=><tr key={t.bookingId} className="border-b last:border-0"><td className="py-3 text-xs">{new Date(t.createdAt).toLocaleString()}</td><td><strong>{t.driverName}</strong><p className="text-xs text-slate-500">{t.registrationNumber}</p></td><td className="text-xs"><div className="max-w-[300px] truncate">{t.pickup} → {t.destination}</div></td><td><Status value={t.status}/></td><td>{money(t.fareSle)}</td><td>{money(t.driverEarningsSle)}</td></tr>)}</tbody></table></div>{trips.length===0&&<Empty text="Trips appear after a fleet-assigned Driver accepts a MatMove booking."/ >}</section>}
       </main>
