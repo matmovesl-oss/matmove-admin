@@ -131,6 +131,7 @@ export default function AdminLayout({
   const access = useAdminAccess();
   const liveUserId = access?.id || '';
   const liveActive = access?.is_active === true;
+  const liveCanDashboard = canAccess(access, 'dashboard');
   const liveCanDispatch = canAccess(access, 'dispatch');
   const liveCanCustomers = canAccess(access, 'customers');
   const liveCanKyc = canAccess(access, 'kyc');
@@ -176,9 +177,11 @@ export default function AdminLayout({
     };
 
     // Every feed is permission-gated in the UI and remains subject to the table's RLS policy.
-    listen(liveCanDispatch, 'bookings', 'INSERT', 'New ride or delivery request', '/dispatch');
-    listen(liveCanDispatch, 'bookings', 'UPDATE', 'Ride or delivery status updated', '/dispatch');
-    listen(liveCanCustomers, 'profiles', 'INSERT', 'New customer registration', '/customers');
+    listen(liveCanDispatch || liveCanDashboard, 'bookings', 'INSERT', 'New ride or delivery request', liveCanDispatch ? '/dispatch' : '/dashboard');
+    listen(liveCanDispatch || liveCanDashboard, 'bookings', 'UPDATE', 'Ride or delivery status updated', liveCanDispatch ? '/dispatch' : '/dashboard');
+    listen(liveCanCustomers || liveCanDashboard, 'profiles', 'INSERT', 'New customer registration', liveCanCustomers ? '/customers' : '/dashboard');
+    listen(liveCanDispatch, 'matmove_driver_presence', 'INSERT', 'Driver came online', '/dispatch');
+    listen(liveCanDispatch, 'matmove_driver_presence', 'UPDATE', 'Driver online status or location changed', '/dispatch');
     listen(liveCanKyc, 'kyc_submissions', 'INSERT', 'New KYC submission', '/kyc');
     listen(liveCanKyc, 'kyc_submissions', 'UPDATE', 'KYC review status updated', '/kyc');
     if (liveCanFinancials || liveCanTransactions) {
@@ -199,7 +202,7 @@ export default function AdminLayout({
       setRealtimeConnected(false);
       void supabase.removeChannel(channel);
     };
-  }, [liveUserId, liveActive, liveCanDispatch, liveCanCustomers, liveCanKyc, liveCanFinancials, liveCanTransactions, liveCanPayouts, liveCanSupport]);
+  }, [liveUserId, liveActive, liveCanDashboard, liveCanDispatch, liveCanCustomers, liveCanKyc, liveCanFinancials, liveCanTransactions, liveCanPayouts, liveCanSupport]);
 
   const [gamesExpanded, setGamesExpanded] = useState(location.pathname === '/games');
   const [travelExpanded, setTravelExpanded] = useState(location.pathname === '/travel');
