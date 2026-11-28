@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Building2, CarFront, Users, MapPin, Plus, RefreshCw, PauseCircle, PlayCircle } from 'lucide-react';
 import AdminLayout from '@/components/AdminLayout';
 import { supabase } from '@/lib/supabase';
@@ -214,6 +215,7 @@ export default function FleetManagementPage() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-sm text-slate-600">Your company-wide fleet control centre. Partner managers only see the organisations assigned to them.</p></div>
         <div className="flex gap-2">
+          <Link to="/fleet-preview" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white px-4 text-sm font-bold">View design preview</Link>
           <button type="button" onClick={()=>void refresh()} disabled={loading||working} className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white px-4 text-sm font-bold"><RefreshCw size={15}/>Refresh</button>
           <button type="button" onClick={()=>setShowCreate(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"><Plus size={16}/>Create fleet</button>
         </div>
