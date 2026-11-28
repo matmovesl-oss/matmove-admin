@@ -72,13 +72,14 @@ export function createFleetAdminHandler({ authorize = requireAdmin, env = proces
       }
 
       if (req.method === 'GET') {
-        const [fleets, memberships, vehicles, assignments] = await Promise.all([
+        const [fleets, memberships, vehicles, assignments, invitations] = await Promise.all([
           client.from('matmove_fleets').select('*').order('created_at', { ascending: false }),
           client.from('matmove_fleet_memberships').select('*').order('created_at', { ascending: false }),
           client.from('matmove_fleet_vehicles').select('id,fleet_id,registration_number,vehicle_type,make,model,colour,status,created_at').order('created_at', { ascending: false }),
           client.from('matmove_fleet_driver_assignments').select('id,fleet_id,driver_id,vehicle_id,status,accepted_at,starts_at,ends_at').order('accepted_at', { ascending: false }),
+          client.from('matmove_fleet_driver_invites').select('id,fleet_id,driver_id,vehicle_id,driver_phone_snapshot,status,created_at,responded_at').order('created_at', { ascending: false }),
         ]);
-        if (fleets.error || memberships.error || vehicles.error || assignments.error) {
+        if (fleets.error || memberships.error || vehicles.error || assignments.error || invitations.error) {
           throw failure(503, 'Fleet directory could not be loaded. Refresh and try again.');
         }
 
@@ -106,6 +107,7 @@ export function createFleetAdminHandler({ authorize = requireAdmin, env = proces
           managers: managerRows,
           vehicles: vehicles.data || [],
           assignments: assignments.data || [],
+          invitations: invitations.data || [],
         });
       }
 
