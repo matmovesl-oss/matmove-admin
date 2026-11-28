@@ -1031,6 +1031,12 @@ declare
   v_actor_id uuid;
   v_operation text := lower(tg_op);
 begin
+  -- Service-role API changes have no end-user JWT actor. Those paths write an
+  -- explicit audit row with the verified owner ID after the mutation succeeds.
+  if auth.uid() is null then
+    if tg_op='DELETE' then return old; end if;
+    return new;
+  end if;
   if tg_op='DELETE' then
     v_row := to_jsonb(old);
   else
@@ -1038,7 +1044,7 @@ begin
   end if;
   v_target_id := nullif(v_row->>'id','')::uuid;
   v_fleet_id := nullif(v_row->>'fleet_id','')::uuid;
-  v_actor_id := coalesce(auth.uid(),nullif(v_row->>'invited_by','')::uuid,nullif(v_row->>'created_by','')::uuid,nullif(v_row->>'ended_by','')::uuid);
+  v_actor_id := auth.uid();
   if tg_table_name='matmove_fleets' then v_fleet_id:=v_target_id; end if;
   insert into public.matmove_fleet_audit_events(fleet_id,actor_id,action,target_type,target_id,details)
   values(
