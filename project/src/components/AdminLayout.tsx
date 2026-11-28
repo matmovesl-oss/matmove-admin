@@ -168,10 +168,10 @@ export default function AdminLayout({
 
     // Every feed is permission-gated in the UI and remains subject to the table's RLS policy.
     listen(liveCanDispatch, 'bookings', 'INSERT', 'New ride or delivery request', '/dispatch');
-    listen('dispatch', 'bookings', 'UPDATE', 'Ride or delivery status updated', '/dispatch');
+    listen(liveCanDispatch, 'bookings', 'UPDATE', 'Ride or delivery status updated', '/dispatch');
     listen(liveCanCustomers, 'profiles', 'INSERT', 'New customer registration', '/customers');
     listen(liveCanKyc, 'kyc_submissions', 'INSERT', 'New KYC submission', '/kyc');
-    listen('kyc', 'kyc_submissions', 'UPDATE', 'KYC review status updated', '/kyc');
+    listen(liveCanKyc, 'kyc_submissions', 'UPDATE', 'KYC review status updated', '/kyc');
     if (liveCanFinancials || liveCanTransactions) {
       channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wallet_transactions' }, () => notify('Wallet transaction recorded', liveCanFinancials ? '/financials' : '/transactions'));
       subscriptions += 1;
