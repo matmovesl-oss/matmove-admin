@@ -28,7 +28,7 @@ const money = (value?:number|null) => value==null ? '—' : 'SLE ' + Number(valu
 const fleetTabs = [['overview','Overview'],['vehicles','Vehicles'],['drivers','Drivers'],['trips','Trips'],['reports','Reports']] as const;
 function downloadFleetCsv(filename:string,headers:string[],rows:(string|number|null|undefined)[][]) {
   const escape = (value:any) => '"' + String(value ?? '').replace(/"/g,'""') + '"';
-  const csv = [headers,...rows].map(row=>row.map(escape).join(',')).join('\\r\\n');
+  const csv = [headers,...rows].map(row=>row.map(escape).join(',')).join('\r\n');
   const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
