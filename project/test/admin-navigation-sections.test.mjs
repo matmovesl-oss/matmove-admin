@@ -65,7 +65,7 @@ test('Admin live activity subscribes only to assigned operational tables and cle
     "listen(liveCanDispatch || liveCanDashboard, 'bookings', 'UPDATE'",
     "listen(liveCanDispatch, 'matmove_driver_presence', 'INSERT'",
     "listen(liveCanDispatch, 'matmove_driver_presence', 'UPDATE'",
-    "listen(liveCanCustomers, 'profiles', 'INSERT'",
+    "listen(liveCanCustomers || liveCanDashboard, 'profiles', 'INSERT'",
     "listen(liveCanKyc, 'kyc_submissions', 'INSERT'",
     "listen(liveCanKyc, 'kyc_submissions', 'UPDATE'",
     "if (liveCanFinancials || liveCanTransactions)",
