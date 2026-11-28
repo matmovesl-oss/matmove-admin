@@ -193,6 +193,7 @@ export default function AdminLayout({
       subscriptions += 1;
     }
     listen(liveCanSupport, 'matmove_support_conversations', 'INSERT', 'New customer support request', '/support');
+    listen(liveCanSupport, 'matmove_support_conversations', 'UPDATE', 'Support ticket or complaint updated', '/support');
     listen(liveCanSupport, 'matmove_support_messages', 'INSERT', 'New support message received', '/support');
 
     if (!subscriptions) return () => { timers.forEach(timer => window.clearTimeout(timer)); };
