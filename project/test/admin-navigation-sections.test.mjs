@@ -61,8 +61,10 @@ test('Admin account identity and sign-out live together inside the collapsible s
 
 test('Admin live activity subscribes only to assigned operational tables and cleans up its channel', () => {
   for (const gate of [
-    "listen(liveCanDispatch, 'bookings', 'INSERT'",
-    "listen(liveCanDispatch, 'bookings', 'UPDATE'",
+    "listen(liveCanDispatch || liveCanDashboard, 'bookings', 'INSERT'",
+    "listen(liveCanDispatch || liveCanDashboard, 'bookings', 'UPDATE'",
+    "listen(liveCanDispatch, 'matmove_driver_presence', 'INSERT'",
+    "listen(liveCanDispatch, 'matmove_driver_presence', 'UPDATE'",
     "listen(liveCanCustomers, 'profiles', 'INSERT'",
     "listen(liveCanKyc, 'kyc_submissions', 'INSERT'",
     "listen(liveCanKyc, 'kyc_submissions', 'UPDATE'",
