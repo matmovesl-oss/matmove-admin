@@ -57,6 +57,32 @@ function time(value: string | null | undefined) {
   return value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : 'Not supplied';
 }
 
+function DistributionChart({ module }: { module: Module }) {
+  const total = BigInt(module.count || '0');
+  const colors = ['bg-sky-500', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500', 'bg-rose-500', 'bg-cyan-500'];
+  const rows = [...module.groups].sort((a, b) => BigInt(b.count) > BigInt(a.count) ? 1 : BigInt(b.count) < BigInt(a.count) ? -1 : a.value.localeCompare(b.value));
+  const label = (value: string) => module.id === 'staff' ? (value === 'true' ? 'Active' : value === 'false' ? 'Inactive / removed' : value) : value.replace(/_/g, ' ');
+  return (
+    <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+      <div className="flex items-start justify-between gap-3">
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Live database breakdown</p><h3 className="mt-1 text-base font-bold capitalize text-slate-900">{module.title}</h3></div>
+        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-700">{count(module.count)}</span>
+      </div>
+      {rows.length ? <>
+        <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={rows.map(row => label(row.value) + ' ' + count(row.count)).join(', ')}>
+          {rows.map((row, index) => { const width = total > 0n ? Number((BigInt(row.count) * 10000n) / total) / 100 : 0; return <span key={row.value} className={colors[index % colors.length] + ' h-full'} style={{ width: width + '%' }} />; })}
+        </div>
+        <dl className="mt-4 space-y-3">
+          {rows.slice(0, 6).map((row, index) => {
+            const width = total > 0n ? Number((BigInt(row.count) * 10000n) / total) / 100 : 0;
+            return <div key={row.value}><div className="mb-1 flex items-center justify-between gap-3 text-xs"><dt className="flex min-w-0 items-center gap-2 capitalize text-slate-600"><span className={'h-2.5 w-2.5 shrink-0 rounded-sm ' + colors[index % colors.length]} /><span className="truncate">{label(row.value)}</span></dt><dd className="shrink-0 font-bold tabular-nums text-slate-800">{count(row.count)} <span className="font-medium text-slate-400">({width.toFixed(1)}%)</span></dd></div><div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={'h-full rounded-full ' + colors[index % colors.length]} style={{ width: width + '%' }} /></div></div>;
+          })}
+        </dl>
+      </> : <p className="mt-4 text-sm text-slate-500">No category breakdown has been recorded.</p>}
+    </article>
+  );
+}
+
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Monitoring is temporarily unavailable.';
 }
@@ -446,6 +472,15 @@ export default function DashboardPage() {
                   ))}
                 </section>
               )}
+              {(() => {
+                const chartModules = ['dispatch', 'customers', 'kyc', 'payouts', 'merchant_payments'].map(id => modules.find(module => module.id === id)).filter((module): module is Module => !!module && module.status === 'ok' && module.groups.length > 0);
+                return chartModules.length ? (
+                  <section aria-label="Live operational data visualisations" className="space-y-3">
+                    <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Live data visualisations</p><h2 className="text-lg font-black tracking-tight text-slate-900">Operational breakdowns</h2></div><p className="text-xs text-slate-500">Calculated from the latest verified database snapshot</p></div>
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{chartModules.map(module => <DistributionChart key={module.id} module={module} />)}</div>
+                  </section>
+                ) : null;
+              })()}
               {canAccess(access, 'dispatch') && overview && modules.find(m => m.id === 'dispatch')?.status === 'ok' && (
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="flex items-center justify-between border-b px-4 py-3">
