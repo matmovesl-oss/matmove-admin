@@ -551,6 +551,12 @@ begin
     raise exception 'CONFLICT: This Driver is already assigned to an active fleet. The Driver must leave that fleet before accepting another invitation.';
   end if;
   if exists (
+    select 1 from public.bookings booking
+    where booking.driver_id = v_driver_id and booking.status in ('accepted','in_progress')
+  ) then
+    raise exception 'CONFLICT: This Driver has an active trip. Invite them again after the trip is complete.';
+  end if;
+  if exists (
     select 1 from public.matmove_fleet_driver_invites invite
     where invite.driver_id = v_driver_id and invite.status = 'pending'
   ) then
@@ -625,6 +631,12 @@ begin
   ) then
     raise exception 'CONFLICT: You are already assigned to an active fleet.';
   end if;
+  if exists (
+    select 1 from public.bookings booking
+    where booking.driver_id=v_user_id and booking.status in ('accepted','in_progress')
+  ) then
+    raise exception 'CONFLICT: Complete your active trip before accepting a fleet assignment.';
+  end if;
   select * into v_vehicle
   from public.matmove_fleet_vehicles
   where id=v_invite.vehicle_id and fleet_id=v_invite.fleet_id and status='active';
@@ -673,6 +685,12 @@ begin
   if not found then raise exception 'NOT_FOUND: Active fleet assignment not found.'; end if;
   if not public.matmove_fleet_manager_can_access(v_assignment.fleet_id) then
     raise exception 'FORBIDDEN: You do not manage this fleet.';
+  end if;
+  if exists (
+    select 1 from public.bookings booking
+    where booking.driver_id=v_assignment.driver_id and booking.status in ('accepted','in_progress')
+  ) then
+    raise exception 'CONFLICT: This Driver has an active trip. End the fleet assignment after the trip is complete.';
   end if;
   update public.matmove_fleet_driver_assignments
   set status='ended',ends_at=now(),ended_by=auth.uid(),end_reason=left(nullif(btrim(p_reason),''),300)
@@ -967,8 +985,12 @@ set search_path to 'pg_catalog', 'public'
 as $function$
 declare v_user_id uuid;
 begin
-  v_user_id := case when tg_op='DELETE' then old.user_id else new.user_id end;
-  if tg_op='DELETE' or new.status<>'active' then
+  if tg_op='DELETE' then
+    v_user_id := old.user_id;
+  else
+    v_user_id := new.user_id;
+  end if;
+  if tg_op='DELETE' then
     if not exists (
       select 1 from public.matmove_fleet_memberships membership
       where membership.user_id=v_user_id and membership.status='active'
@@ -977,8 +999,17 @@ begin
       set revoked_at=coalesce(revoked_at,clock_timestamp())
       where user_id=v_user_id and revoked_at is null;
     end if;
+    return old;
   end if;
-  return case when tg_op='DELETE' then old else new end;
+  if new.status<>'active' and not exists (
+    select 1 from public.matmove_fleet_memberships membership
+    where membership.user_id=v_user_id and membership.status='active'
+  ) then
+    update public.matmove_fleet_manager_sessions
+    set revoked_at=coalesce(revoked_at,clock_timestamp())
+    where user_id=v_user_id and revoked_at is null;
+  end if;
+  return new;
 end;
 $function$;
 
@@ -1000,7 +1031,11 @@ declare
   v_actor_id uuid;
   v_operation text := lower(tg_op);
 begin
-  v_row := case when tg_op='DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  if tg_op='DELETE' then
+    v_row := to_jsonb(old);
+  else
+    v_row := to_jsonb(new);
+  end if;
   v_target_id := nullif(v_row->>'id','')::uuid;
   v_fleet_id := nullif(v_row->>'fleet_id','')::uuid;
   v_actor_id := coalesce(auth.uid(),nullif(v_row->>'invited_by','')::uuid,nullif(v_row->>'created_by','')::uuid,nullif(v_row->>'ended_by','')::uuid);
@@ -1017,7 +1052,8 @@ begin
       'driverId',v_row->>'driver_id'
     )
   );
-  return case when tg_op='DELETE' then old else new end;
+  if tg_op='DELETE' then return old; end if;
+  return new;
 end;
 $function$;
 
@@ -1278,58 +1314,6 @@ begin
   join public.matmove_fleet_vehicles vehicle on vehicle.id=assignment.vehicle_id
   left join public.matmove_driver_presence presence on presence.driver_id=assignment.driver_id
   where assignment.fleet_id=p_fleet_id and assignment.status='active';
-  return v_result;
-end;
-$function$;
-
-create or replace function public.matmove_fleet_driver_search(p_fleet_id uuid,p_search text default '')
-returns jsonb
-language plpgsql
-stable
-security definer
-set search_path to 'pg_catalog', 'public'
-as $function$
-declare v_result jsonb;
-begin
-  if not public.matmove_fleet_manager_can_access(p_fleet_id) then
-    raise exception 'FORBIDDEN: You do not have access to this fleet.';
-  end if;
-  select coalesce(jsonb_agg(jsonb_build_object(
-    'driverId',profile.id,
-    'name',coalesce(nullif(profile.full_name,''),trim(concat_ws(' ',profile.first_name,profile.last_name))),
-    'phone',coalesce(profile.phone,profile.phone_number),
-    'kycStatus',profile.kyc_status,
-    'availability',case
-      when exists(select 1 from public.matmove_fleet_driver_assignments a where a.driver_id=profile.id and a.status='active') then 'assigned'
-      when exists(select 1 from public.matmove_fleet_driver_invites i where i.driver_id=profile.id and i.status='pending') then 'invited'
-      else 'available'
-    end
-  ) order by profile.full_name),'[]'::jsonb)
-  into v_result
-  from public.profiles profile
-  where (profile.role='driver' or profile.customer_onboarding_role='driver')
-    and profile.kyc_status='approved'
-    and coalesce(profile.is_wallet_frozen,false)=false
-    and (
-      nullif(btrim(coalesce(p_search,'')),'') is null
-      or profile.full_name ilike '%'||left(btrim(p_search),80)||'%'
-      or profile.first_name ilike '%'||left(btrim(p_search),80)||'%'
-      or profile.last_name ilike '%'||left(btrim(p_search),80)||'%'
-      or profile.phone ilike '%'||left(btrim(p_search),40)||'%'
-      or profile.phone_number ilike '%'||left(btrim(p_search),40)||'%'
-    )
-    and (
-      not exists (
-        select 1 from public.matmove_fleet_driver_assignments a
-        where a.driver_id=profile.id and a.status='active'
-      )
-      or exists (
-        select 1 from public.matmove_fleet_driver_assignments a
-        where a.driver_id=profile.id and a.status='active' and a.fleet_id=p_fleet_id
-      )
-    )
-  order by profile.full_name
-  limit 50;
   return v_result;
 end;
 $function$;
@@ -1713,7 +1697,6 @@ revoke all on function public.matmove_fleet_end_driver_assignment(uuid,text) fro
 revoke all on function public.matmove_fleet_driver_workspace() from public,anon;
 revoke all on function public.matmove_fleet_dashboard(uuid) from public,anon;
 revoke all on function public.matmove_fleet_driver_status(uuid) from public,anon;
-revoke all on function public.matmove_fleet_driver_search(uuid,text) from public,anon;
 revoke all on function public.matmove_fleet_trips(uuid,integer) from public,anon;
 revoke all on function public.matmove_fleet_respond_driver_invite(uuid,boolean,text) from public,anon;
 
@@ -1730,7 +1713,6 @@ grant execute on function public.matmove_fleet_end_driver_assignment(uuid,text) 
 grant execute on function public.matmove_fleet_driver_workspace() to authenticated;
 grant execute on function public.matmove_fleet_dashboard(uuid) to authenticated;
 grant execute on function public.matmove_fleet_driver_status(uuid) to authenticated;
-grant execute on function public.matmove_fleet_driver_search(uuid,text) to authenticated;
 grant execute on function public.matmove_fleet_trips(uuid,integer) to authenticated;
 grant execute on function public.matmove_fleet_respond_driver_invite(uuid,boolean,text) to authenticated;
 
