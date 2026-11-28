@@ -1672,6 +1672,285 @@ using (
   )
 );
 
+-- Final workflow guards: expire stale invites before a new invite is issued,
+-- persist expiry responses, and take Drivers offline when their fleet assignment ends.
+create or replace function public.matmove_fleet_invite_driver(
+  p_fleet_id uuid,
+  p_vehicle_id uuid,
+  p_driver_phone text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_digits text := regexp_replace(coalesce(p_driver_phone,''),'[^0-9]','','g');
+  v_matches uuid[];
+  v_driver_id uuid;
+  v_vehicle public.matmove_fleet_vehicles%rowtype;
+  v_invite public.matmove_fleet_driver_invites%rowtype;
+  v_expired integer;
+begin
+  if not public.matmove_fleet_manager_can_access(p_fleet_id) then
+    raise exception 'FORBIDDEN: You do not manage this fleet.';
+  end if;
+  if length(v_digits)<8 then raise exception 'INVALID: Enter the Driver’s registered phone number.'; end if;
+
+  select * into v_vehicle
+  from public.matmove_fleet_vehicles
+  where id=p_vehicle_id and fleet_id=p_fleet_id and status='active'
+  for update;
+  if not found then raise exception 'NOT_FOUND: Choose an active vehicle belonging to this fleet.'; end if;
+
+  select array_agg(candidate.id) into v_matches
+  from (
+    select profile.id
+    from public.profiles profile
+    where (profile.role='driver' or profile.customer_onboarding_role='driver')
+      and profile.kyc_status='approved'
+      and coalesce(profile.is_wallet_frozen,false)=false
+      and (
+        regexp_replace(coalesce(profile.phone,''),'[^0-9]','','g')=v_digits
+        or regexp_replace(coalesce(profile.phone_number,''),'[^0-9]','','g')=v_digits
+      )
+    order by profile.created_at desc
+    limit 2
+  ) candidate;
+
+  if coalesce(cardinality(v_matches),0)=0 then
+    raise exception 'NOT_FOUND: No approved MatMove Driver account matched that exact registered phone number.';
+  end if;
+  if cardinality(v_matches)>1 then
+    raise exception 'CONFLICT: More than one Driver account matched that phone number. Contact MatMove Support.';
+  end if;
+  v_driver_id:=v_matches[1];
+
+  update public.matmove_fleet_driver_invites
+  set status='expired',responded_at=coalesce(responded_at,now()),
+      response_note='Automatically expired before a new invitation.'
+  where driver_id=v_driver_id and status='pending' and created_at<now()-interval '14 days';
+  get diagnostics v_expired=row_count;
+
+  if exists(
+    select 1 from public.matmove_fleet_driver_assignments assignment
+    where assignment.driver_id=v_driver_id and assignment.status='active'
+  ) then
+    raise exception 'CONFLICT: This Driver is already assigned to an active fleet. The Driver must leave that fleet before accepting another invitation.';
+  end if;
+  if exists(
+    select 1 from public.bookings booking
+    where booking.driver_id=v_driver_id and booking.status in ('accepted','in_progress')
+  ) then
+    raise exception 'CONFLICT: This Driver has an active trip. Invite them again after the trip is complete.';
+  end if;
+  if exists(
+    select 1 from public.matmove_fleet_driver_invites invite
+    where invite.driver_id=v_driver_id and invite.status='pending'
+  ) then
+    raise exception 'CONFLICT: This Driver already has a pending fleet invitation.';
+  end if;
+  if exists(
+    select 1 from public.matmove_fleet_driver_assignments assignment
+    where assignment.vehicle_id=p_vehicle_id and assignment.status='active'
+  ) then
+    raise exception 'CONFLICT: This vehicle already has an active Driver assignment.';
+  end if;
+
+  insert into public.matmove_fleet_driver_invites(
+    fleet_id,driver_id,vehicle_id,driver_phone_snapshot,invited_by
+  )
+  values(p_fleet_id,v_driver_id,p_vehicle_id,p_driver_phone,auth.uid())
+  returning * into v_invite;
+
+  return jsonb_build_object(
+    'success',true,'inviteId',v_invite.id,'status',v_invite.status,
+    'expiredPreviousInvites',v_expired,
+    'message','Invitation sent. The Driver must accept it in the MatMove Driver app before the vehicle is assigned.'
+  );
+end;
+$function$;
+
+create or replace function public.matmove_fleet_respond_driver_invite(
+  p_invite_id uuid,
+  p_accept boolean,
+  p_response_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_user_id uuid:=auth.uid();
+  v_invite public.matmove_fleet_driver_invites%rowtype;
+  v_vehicle public.matmove_fleet_vehicles%rowtype;
+  v_assignment public.matmove_fleet_driver_assignments%rowtype;
+  v_profile public.profiles%rowtype;
+begin
+  if v_user_id is null then raise exception 'AUTH: Sign in to MatMove Driver.'; end if;
+
+  select * into v_invite
+  from public.matmove_fleet_driver_invites
+  where id=p_invite_id and driver_id=v_user_id
+  for update;
+  if not found or v_invite.status<>'pending' then
+    raise exception 'NOT_FOUND: This fleet invitation is no longer available.';
+  end if;
+
+  if v_invite.created_at<now()-interval '14 days' then
+    update public.matmove_fleet_driver_invites
+    set status='expired',responded_at=now(),response_note='Expired before Driver response.'
+    where id=v_invite.id;
+    insert into public.matmove_fleet_audit_events(
+      fleet_id,actor_id,action,target_type,target_id,details
+    ) values(
+      v_invite.fleet_id,v_user_id,'DRIVER_FLEET_INVITE_EXPIRED',
+      'fleet_invite',v_invite.id,'{}'::jsonb
+    );
+    return jsonb_build_object(
+      'success',true,'status','expired',
+      'message','This fleet invitation has expired. Ask the Fleet Manager to send a new one.'
+    );
+  end if;
+
+  if not p_accept then
+    update public.matmove_fleet_driver_invites
+    set status='rejected',responded_at=now(),
+        response_note=left(nullif(btrim(p_response_note),''),300)
+    where id=v_invite.id;
+    insert into public.matmove_fleet_audit_events(
+      fleet_id,actor_id,action,target_type,target_id,details
+    ) values(
+      v_invite.fleet_id,v_user_id,'DRIVER_REJECTED_FLEET_INVITE',
+      'fleet_invite',v_invite.id,'{}'::jsonb
+    );
+    return jsonb_build_object('success',true,'status','rejected');
+  end if;
+
+  select * into v_profile from public.profiles where id=v_user_id;
+  if not found
+     or not (v_profile.role='driver' or v_profile.customer_onboarding_role='driver')
+     or v_profile.kyc_status is distinct from 'approved'
+     or coalesce(v_profile.is_wallet_frozen,false) then
+    raise exception 'FORBIDDEN: Your Driver verification or account status no longer allows fleet assignment.';
+  end if;
+
+  if exists(
+    select 1 from public.matmove_fleet_driver_assignments assignment
+    where assignment.driver_id=v_user_id and assignment.status='active'
+  ) then
+    raise exception 'CONFLICT: You are already assigned to an active fleet.';
+  end if;
+  if exists(
+    select 1 from public.bookings booking
+    where booking.driver_id=v_user_id and booking.status in ('accepted','in_progress')
+  ) then
+    raise exception 'CONFLICT: Complete your active trip before accepting a fleet assignment.';
+  end if;
+
+  select vehicle.* into v_vehicle
+  from public.matmove_fleet_vehicles vehicle
+  join public.matmove_fleets fleet on fleet.id=vehicle.fleet_id
+  where vehicle.id=v_invite.vehicle_id
+    and vehicle.fleet_id=v_invite.fleet_id
+    and vehicle.status='active'
+    and fleet.status='active'
+  for update of vehicle;
+  if not found then raise exception 'NOT_FOUND: The fleet or vehicle is no longer active.'; end if;
+
+  if exists(
+    select 1 from public.matmove_fleet_driver_assignments assignment
+    where assignment.vehicle_id=v_vehicle.id and assignment.status='active'
+  ) then
+    raise exception 'CONFLICT: This fleet vehicle has already been assigned to another Driver.';
+  end if;
+
+  insert into public.matmove_fleet_driver_assignments(
+    fleet_id,driver_id,vehicle_id,invite_id,status,invited_by,accepted_at,starts_at
+  )
+  values(
+    v_invite.fleet_id,v_user_id,v_vehicle.id,v_invite.id,'active',
+    v_invite.invited_by,now(),now()
+  )
+  returning * into v_assignment;
+
+  update public.matmove_fleet_driver_invites
+  set status='accepted',responded_at=now(),
+      response_note=left(nullif(btrim(p_response_note),''),300)
+  where id=v_invite.id;
+
+  insert into public.matmove_fleet_audit_events(
+    fleet_id,actor_id,action,target_type,target_id,details
+  ) values(
+    v_invite.fleet_id,v_user_id,'DRIVER_ACCEPTED_FLEET_INVITE',
+    'fleet_driver_assignment',v_assignment.id,
+    jsonb_build_object('vehicleId',v_vehicle.id)
+  );
+
+  return jsonb_build_object(
+    'success',true,'status','accepted','assignmentId',v_assignment.id
+  );
+end;
+$function$;
+
+create or replace function public.matmove_fleet_end_driver_assignment(
+  p_assignment_id uuid,
+  p_reason text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_assignment public.matmove_fleet_driver_assignments%rowtype;
+begin
+  select * into v_assignment
+  from public.matmove_fleet_driver_assignments
+  where id=p_assignment_id and status='active'
+  for update;
+  if not found then raise exception 'NOT_FOUND: Active fleet assignment not found.'; end if;
+  if not public.matmove_fleet_manager_can_access(v_assignment.fleet_id) then
+    raise exception 'FORBIDDEN: You do not manage this fleet.';
+  end if;
+  if exists(
+    select 1 from public.bookings booking
+    where booking.driver_id=v_assignment.driver_id
+      and booking.status in ('accepted','in_progress')
+  ) then
+    raise exception 'CONFLICT: This Driver has an active trip. End the fleet assignment after the trip is complete.';
+  end if;
+
+  update public.matmove_fleet_driver_assignments
+  set status='ended',ends_at=now(),ended_by=auth.uid(),
+      end_reason=left(nullif(btrim(p_reason),''),300)
+  where id=v_assignment.id;
+
+  update public.matmove_driver_presence
+  set is_online=false,last_seen_at=now(),updated_at=now()
+  where driver_id=v_assignment.driver_id;
+
+  insert into public.matmove_fleet_audit_events(
+    fleet_id,actor_id,action,target_type,target_id,details
+  ) values(
+    v_assignment.fleet_id,auth.uid(),'DRIVER_UNASSIGNED',
+    'fleet_driver_assignment',v_assignment.id,
+    jsonb_build_object(
+      'driverId',v_assignment.driver_id,
+      'vehicleId',v_assignment.vehicle_id,
+      'reason',left(nullif(btrim(p_reason),''),300)
+    )
+  );
+
+  return jsonb_build_object('success',true,'assignmentId',v_assignment.id,'status','ended');
+end;
+$function$;
+
+revoke all on function private.matmove_fleet_capture_booking_assignment() from public,anon,authenticated;
+revoke all on function private.matmove_fleet_membership_session_revocation() from public,anon,authenticated;
+revoke all on function private.matmove_fleet_audit_capture() from public,anon,authenticated;
+
 -- Explicit Data API grants: new public tables are not automatically exposed by
 -- default on Supabase projects after the October 2026 Data API change.
 grant select,insert,update on public.matmove_fleets to authenticated;
