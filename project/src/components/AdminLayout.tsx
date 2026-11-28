@@ -527,7 +527,7 @@ export default function AdminLayout({
         )}
 
         <main className="mm-admin-main flex-1 overflow-auto p-4 sm:p-6">
-          {children}
+          <div className="mm-admin-page-enter" key={`${location.pathname}${location.search}`}>{children}</div>
         </main>
       </div>
     </div>
