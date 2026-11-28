@@ -64,6 +64,7 @@ const navItems = [
   { key: 'staff', name: 'Staff Governance', path: '/staff', icon: Settings },
   { key: 'staff', name: 'Android App Releases', path: '/app-releases', icon: ShieldCheck },
   { key: 'security', name: 'Security & Devices', path: '/security', icon: ShieldCheck },
+  { key: 'fleet-owner', name: 'Fleet Management', path: '/fleet', icon: Car },
   { key: 'reports', name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
   { key: 'logs', name: 'System Logs', path: '/logs', icon: FileText },
   { key: 'audit', name: 'Audit & Activity Review', path: '/audit', icon: ClipboardCheck },
@@ -93,6 +94,12 @@ const navSections = [
     name: 'Administration & App Releases',
     icon: ShieldCheck,
     paths: ['/staff', '/app-releases', '/security'],
+  },
+  {
+    key: 'fleet-operations',
+    name: 'Fleet Operations',
+    icon: Car,
+    paths: ['/fleet'],
   },
   {
     key: 'sports',
@@ -174,6 +181,7 @@ export default function AdminLayout({
   }
 
   const visibleItems = navItems.filter((item) => {
+    if (item.key === 'fleet-owner') return owner;
     if (item.key === 'security') return true;
     if (owner) return true;
 
