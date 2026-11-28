@@ -121,4 +121,6 @@ test('Fleet Manager workspace cannot fall through to the Admin Console and is pr
   assert.match(managerPage,/matmove_fleet_session_valid/);
   assert.match(managerPage,/matmove_fleet_session_touch/);
   assert.match(managerPage,/15\*60\*1000/);
+  assert.match(managerPage,/Driver invitations/);
+  assert.match(ownerPage,/Driver invitations/);
 });
