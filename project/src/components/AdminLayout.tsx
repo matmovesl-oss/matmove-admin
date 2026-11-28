@@ -157,6 +157,8 @@ export default function AdminLayout({
     return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   }, []);
   useEffect(() => {
+    setLiveNotices([]);
+    setLivePanelOpen(false);
     if (!liveUserId || !liveActive) {
       setRealtimeConnected(false);
       return;
