@@ -71,6 +71,7 @@ test('Admin live activity subscribes only to assigned operational tables and cle
     "if (liveCanFinancials || liveCanTransactions)",
     "if (liveCanFinancials || liveCanTransactions || liveCanPayouts)",
     "listen(liveCanSupport, 'matmove_support_conversations'",
+    "listen(liveCanSupport, 'matmove_support_conversations', 'UPDATE'"
     "listen(liveCanSupport, 'matmove_support_messages'",
   ]) assert.ok(layout.includes(gate), 'missing permission-gated feed: ' + gate);
   assert.match(layout, /void supabase\.removeChannel\(channel\)/);
