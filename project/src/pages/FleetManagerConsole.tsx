@@ -25,7 +25,15 @@ type DriverInvite = {
   created_at: string; responded_at?: string | null;
 };
 const money = (value?:number|null) => value==null ? '—' : 'SLE ' + Number(value).toLocaleString('en-SL',{minimumFractionDigits:2,maximumFractionDigits:2});
-const fleetTabs = [['overview','Overview'],['vehicles','Vehicles'],['drivers','Drivers'],['trips','Trips']] as const;
+const fleetTabs = [['overview','Overview'],['vehicles','Vehicles'],['drivers','Drivers'],['trips','Trips'],['reports','Reports']] as const;
+function downloadFleetCsv(filename:string,headers:string[],rows:(string|number|null|undefined)[][]) {
+  const escape = (value:any) => '"' + String(value ?? '').replace(/"/g,'""') + '"';
+  const csv = [headers,...rows].map(row=>row.map(escape).join(',')).join('\\r\\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
 
 export default function FleetManagerConsole({recovery=false,onRecoveryDone=()=>{}}:{recovery?:boolean;onRecoveryDone?:()=>void}) {
   const [memberships,setMemberships] = useState<Membership[]>([]);
@@ -328,7 +336,25 @@ function FleetManagerWorkspace({
           </div>
         </section>}
 
-        {tab==='trips'&&<section className="rounded-2xl border bg-white p-5"><Toolbar title="Fleet trips" onClick={()=>void refresh()} action="Refresh"/><div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Date</th><th>Driver / Vehicle</th><th>Route</th><th>Status</th><th>Fare</th><th>Driver earnings</th></tr></thead><tbody>{trips.map(t=><tr key={t.bookingId} className="border-b last:border-0"><td className="py-3 text-xs">{new Date(t.createdAt).toLocaleString()}</td><td><strong>{t.driverName}</strong><p className="text-xs text-slate-500">{t.registrationNumber}</p></td><td className="text-xs"><div className="max-w-[300px] truncate">{t.pickup} → {t.destination}</div></td><td><Status value={t.status}/></td><td>{money(t.fareSle)}</td><td>{money(t.driverEarningsSle)}</td></tr>)}</tbody></table></div>{trips.length===0&&<Empty text="Trips appear after a fleet-assigned Driver accepts a MatMove booking."/ >}</section>}
+        {tab==='reports'&&<section className="rounded-2xl border bg-white p-5">
+          <h2 className="font-bold">Fleet reports</h2>
+          <p className="mt-1 text-sm text-slate-500">Reports include only your selected fleet’s vehicles, assigned Drivers and recorded trips.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <ReportMetric label="Trips today" value={String(dashboard?.tripsToday??0)}/>
+            <ReportMetric label="Completed today" value={String(dashboard?.completedToday??0)}/>
+            <ReportMetric label="Driver earnings today" value={money(dashboard?.driverEarningsTodaySle)}/>
+          </div>
+          <div className="mt-5 rounded-xl border p-4">
+            <h3 className="font-bold">Download fleet records</h3>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={!trips.length} onClick={()=>downloadFleetCsv(current.fleetCode+'-trips.csv',['Booking','Date','Driver','Vehicle','Pickup','Destination','Status','Fare SLE','Driver earnings SLE'],trips.map(t=>[t.bookingId,t.createdAt,t.driverName,t.registrationNumber,t.pickup,t.destination,t.status,t.fareSle,t.driverEarningsSle]))} className="min-h-10 rounded-lg bg-emerald-800 px-4 text-sm font-bold text-white disabled:opacity-50">Export trips CSV</button>
+              <button type="button" disabled={!vehicles.length} onClick={()=>downloadFleetCsv(current.fleetCode+'-vehicles.csv',['Registration','Type','Make','Model','Colour','Status'],vehicles.map(v=>[v.registration_number,v.vehicle_type,v.make,v.model,v.colour,v.status]))} className="min-h-10 rounded-lg border px-4 text-sm font-bold disabled:opacity-50">Export vehicles CSV</button>
+              <button type="button" disabled={!drivers.length} onClick={()=>downloadFleetCsv(current.fleetCode+'-drivers.csv',['Driver','Phone','Vehicle','Availability','Active trip'],drivers.map(d=>[d.name,d.phone,d.registrationNumber+' · '+d.vehicleType,d.isOnline?'online':'offline',d.activeBookingId]))} className="min-h-10 rounded-lg border px-4 text-sm font-bold disabled:opacity-50">Export drivers CSV</button>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-slate-500">CSV downloads are limited to this fleet. Platform-wide financial reports remain restricted to MatMove Main Admin.</p>
+        </section>}
+\n        {tab==='trips'&&<section className="rounded-2xl border bg-white p-5"><Toolbar title="Fleet trips" onClick={()=>void refresh()} action="Refresh"/><div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="py-3">Date</th><th>Driver / Vehicle</th><th>Route</th><th>Status</th><th>Fare</th><th>Driver earnings</th></tr></thead><tbody>{trips.map(t=><tr key={t.bookingId} className="border-b last:border-0"><td className="py-3 text-xs">{new Date(t.createdAt).toLocaleString()}</td><td><strong>{t.driverName}</strong><p className="text-xs text-slate-500">{t.registrationNumber}</p></td><td className="text-xs"><div className="max-w-[300px] truncate">{t.pickup} → {t.destination}</div></td><td><Status value={t.status}/></td><td>{money(t.fareSle)}</td><td>{money(t.driverEarningsSle)}</td></tr>)}</tbody></table></div>{trips.length===0&&<Empty text="Trips appear after a fleet-assigned Driver accepts a MatMove booking."/ >}</section>}
       </main>
 
       {showVehicle&&<Modal title="Add vehicle" onClose={()=>setShowVehicle(false)}><form onSubmit={addVehicle} className="space-y-3"><Field label="Registration number" value={registration} onChange={setRegistration} placeholder="e.g. AAE 123" required/><label className="block text-sm font-semibold">Vehicle category<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border bg-white px-3"><option>Keke</option><option>Car</option><option>Motorbike</option><option>SUV</option><option>Van</option><option>Mini Bus</option><option>Bus</option></select></label><div className="grid grid-cols-2 gap-3"><Field label="Make" value={make} onChange={setMake} placeholder="Toyota"/><Field label="Model" value={model} onChange={setModel} placeholder="Corolla"/></div><Submit busy={working} label="Save vehicle"/></form></Modal>}
@@ -337,6 +363,9 @@ function FleetManagerWorkspace({
   );
 }
 
+function ReportMetric({label,value}:{label:string;value:string}){
+  return <div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>;
+}
 function Metric({icon,label,value}:{icon:ReactNode;label:string;value:string|number}){
   return <div className="flex items-center gap-3 rounded-2xl border bg-white p-4"><span className="rounded-xl bg-emerald-50 p-3 text-emerald-700">{icon}</span><div><p className="text-xs text-slate-500">{label}</p><p className="text-2xl font-black tabular-nums">{value}</p></div></div>;
 }
