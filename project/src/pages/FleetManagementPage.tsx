@@ -35,8 +35,22 @@ type TripRow = {
   completedAt?: string | null; fareSle?: number | null; driverEarningsSle?: number | null;
 };
 const tabs = [
-  ['overview','Overview'],['vehicles','Vehicles'],['drivers','Drivers'],['trips','Trips'],['managers','Managers']
+  ['overview','Overview'],['vehicles','Vehicles'],['drivers','Drivers'],['trips','Trips'],['reports','Reports'],['managers','Managers']
 ] as const;
+
+function downloadFleetCsv(filename:string, headers:string[], rows:(string|number|null|undefined)[][]) {
+  const escape = (value:any) => '"' + String(value ?? '').replace(/"/g,'""') + '"';
+  const csv = [headers, ...rows].map(row => row.map(escape).join(',')).join('\\r\\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 const money = (value?: number | null) =>
   value == null || !Number.isFinite(Number(value))
     ? '—'
@@ -301,6 +315,34 @@ export default function FleetManagementPage() {
               {!trips.length&&<Empty text="Fleet trip history will appear when a fleet-assigned Driver accepts a MatMove trip."/>}
             </div>}
 
+            {tab==='reports'&&<div className="mt-5 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Summary title="Fleet activity" rows={[
+                  ['Trips recorded',String(trips.length)],
+                  ['Completed trips',String(trips.filter(t=>t.status==='completed').length)],
+                  ['Active assignments',String(fleetAssignments.filter(a=>a.status==='active').length)]
+                ]}/>
+                <Summary title="Fleet assets" rows={[
+                  ['Vehicles',String(fleetVehicles.length)],
+                  ['Active vehicles',String(fleetVehicles.filter(v=>v.status==='active').length)],
+                  ['In maintenance',String(fleetVehicles.filter(v=>v.status==='maintenance').length)]
+                ]}/>
+                <Summary title="Driver operations" rows={[
+                  ['Assigned drivers',String(fleetAssignments.filter(a=>a.status==='active').length)],
+                  ['Online drivers',String(onlineDrivers)],
+                  ['Pending invitations',String(fleetInvitations.filter(i=>i.status==='pending').length)]
+                ]}/>
+              </div>
+              <section className="rounded-xl border p-4">
+                <h3 className="font-bold">Export fleet reports</h3>
+                <p className="mt-1 text-sm text-slate-500">Download records for the selected fleet only. Sampled customer information is not included.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" disabled={!trips.length} onClick={()=>downloadFleetCsv(selectedFleet?.fleet_code+'-trips.csv',['Booking','Date','Driver','Vehicle','Pickup','Destination','Status','Fare SLE','Driver earnings SLE'],trips.map(t=>[t.bookingId,t.createdAt,t.driverName,t.registrationNumber,t.pickup,t.destination,t.status,t.fareSle,t.driverEarningsSle]))} className="min-h-10 rounded-lg bg-emerald-800 px-4 text-sm font-bold text-white disabled:opacity-50">Export trips CSV</button>
+                  <button type="button" disabled={!fleetVehicles.length} onClick={()=>downloadFleetCsv(selectedFleet?.fleet_code+'-vehicles.csv',['Registration','Type','Make','Model','Colour','Status'],fleetVehicles.map(v=>[v.registration_number,v.vehicle_type,v.make,v.model,v.colour,v.status]))} className="min-h-10 rounded-lg border px-4 text-sm font-bold disabled:opacity-50">Export vehicles CSV</button>
+                  <button type="button" disabled={!fleetManagers.length} onClick={()=>downloadFleetCsv(selectedFleet?.fleet_code+'-managers.csv',['Name','Email','Phone','Status'],fleetManagers.map(m=>[m.full_name,m.email,m.phone,m.status]))} className="min-h-10 rounded-lg border px-4 text-sm font-bold disabled:opacity-50">Export managers CSV</button>
+                </div>
+              </section>
+            </div>}
             {tab==='managers'&&<div className="mt-5">
               <Toolbar title="Fleet Managers" onClick={()=>setShowManager(true)} action="Invite manager"/>
               <div className="space-y-3">{fleetManagers.map(manager=><div key={manager.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><p className="font-bold">{manager.full_name||manager.email||'Fleet Manager'}</p><p className="text-xs text-slate-500">{manager.email} · {manager.phone||'Phone not supplied'}</p></div><div className="flex items-center gap-2"><Status value={manager.status}/>{manager.status!=='removed'&&<button type="button" disabled={working} onClick={()=>void managerStatus(manager,manager.status==='active'?'suspended':'active')} className="min-h-9 rounded-lg border px-3 text-xs font-bold">{manager.status==='active'?'Suspend':'Reactivate'}</button>}{manager.status!=='removed'&&<button type="button" disabled={working} onClick={()=>void managerStatus(manager,'removed')} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700">Remove</button>}</div></div>)}</div>
