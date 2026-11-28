@@ -11,10 +11,17 @@ function parseBody(req) {
   }
 }
 
+async function writeFleetAudit(client, event) {
+  const result = await client.from('matmove_fleet_audit_events').insert(event);
+  if (result.error) {
+    throw failure(503, 'The fleet change was saved, but its audit record could not be confirmed. Contact the owner before continuing.');
+  }
+}
+
 async function findAuthUser(client, email) {
   const profile = await client.from('profiles')
     .select('id,email,full_name')
-    .ilike('email', email)
+    .eq('email', email)
     .maybeSingle();
   if (profile.error) throw failure(503, 'MatMove account lookup is temporarily unavailable.');
   if (profile.data?.id) return { user: { id: profile.data.id, email: profile.data.email, user_metadata: { full_name: profile.data.full_name } }, isNew: false };
@@ -151,6 +158,11 @@ export function createFleetAdminHandler({ authorize = requireAdmin, env = proces
           updated_at: new Date().toISOString(),
         }, { onConflict: 'fleet_id,user_id' }).select('id,fleet_id,user_id,status,requires_password_setup').single();
         if (saved.error || !saved.data) throw failure(503, 'Fleet Manager access could not be saved.');
+        await writeFleetAudit(client, {
+          fleet_id: fleetId, actor_id: user.id, action: 'FLEET_MANAGER_INVITED',
+          target_type: 'fleet_membership', target_id: saved.data.id,
+          details: { email, userId: targetId, invitedNewIdentity: identity.isNew },
+        });
 
         return res.status(200).json({
           success: true,
@@ -175,6 +187,11 @@ export function createFleetAdminHandler({ authorize = requireAdmin, env = proces
           .select('id,user_id,status')
           .maybeSingle();
         if (updated.error || !updated.data) throw failure(503, 'Fleet Manager membership could not be updated.');
+        await writeFleetAudit(client, {
+          fleet_id: fleetId, actor_id: user.id, action: 'FLEET_MANAGER_STATUS_CHANGED',
+          target_type: 'fleet_membership', target_id: updated.data.id,
+          details: { userId: updated.data.user_id, status: updated.data.status },
+        });
         return res.status(200).json({
           success: true,
           membership: updated.data,
@@ -195,6 +212,11 @@ export function createFleetAdminHandler({ authorize = requireAdmin, env = proces
           .select('id,status')
           .single();
         if (updated.error) throw failure(503, 'Fleet status could not be changed.');
+        await writeFleetAudit(client, {
+          fleet_id: fleetId, actor_id: user.id, action: 'FLEET_STATUS_CHANGED',
+          target_type: 'fleet', target_id: fleetId,
+          details: { status: updated.data.status },
+        });
         return res.status(200).json({ success: true, fleet: updated.data });
       }
 
