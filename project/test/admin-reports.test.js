@@ -57,8 +57,8 @@ test('cutoff excludes later creations and arbitrary source names cannot run SQL'
  }finally{await pg.close();}
 });
 const definition={id:'customers',title:'Customers',permission:'customers',available:true,columns:['id','email'],note:'Read-time status'};
-function api({page,access={id:actor,is_active:true,permissions:['customers']},catalog=[definition]}={}){
- const calls=[];const authorize=async()=>({user:{id:actor},access,client:{rpc:async(name,args)=>{calls.push({name,args});return {data:name.endsWith('catalog')?catalog:page};}}});
+function api({page,overview,trends,access={id:actor,is_active:true,permissions:['customers']},catalog=[definition]}={}){
+ const calls=[];const authorize=async()=>({user:{id:actor},access,client:{rpc:async(name,args)=>{calls.push({name,args});return {data:name.endsWith('catalog')?catalog:name.endsWith('overview')?overview:name.endsWith('trends')?trends:page};}}});
  return {handler:createReportHandler({authorize,env,now:()=>now}),authorize,calls};
 }
 const request=(query={})=>({method:'GET',url:'/api/admin-staff',query:{view:'report-page',report:'customers',...query}});
@@ -79,6 +79,37 @@ test('API rejects POST, duplicate queries, unknown fields, changed identity and 
  const r=res();await a.handler(req,r);assert.ok([400,405,409,503].includes(r.code));assert.ok(r.body.error);
  }
 });
+test('dashboard overview returns validated period-specific database trends',async()=>{
+ const makePoints=(length,kind)=>Array.from({length},(_,index)=>{
+  const date=new Date(Date.UTC(2026,10,28-index,12)).toISOString().slice(0,10);
+  return kind==='bookings'?{date,total:String(index+1),completed:String(index),cancelled:'0'}:
+   kind==='fees'?{date,minor:String((index+1)*10),currency:'SLE'}:{date,total:String(index+1)};
+ }).reverse();
+ for(const period of ['daily','weekly','monthly']){
+  const length=period==='daily'?30:12;
+  const overview={actor,generatedAt:new Date(now).toISOString(),modules:[{id:'customers',title:'Customers',permission:'customers',status:'ok',count:'1',groups:[],completedMoney:null,unverifiedCompleted:null,message:null}],recentBookings:[]};
+  const trends={actor,period,generatedAt:new Date(now).toISOString(),bookings:makePoints(length,'bookings'),registrations:makePoints(length,'registrations'),platformFees:null};
+  const a=api({overview,trends});const response=res();
+  await a.handler({method:'GET',url:'/api/admin-staff',query:{view:'report-overview',period}},response);
+  assert.equal(response.code,200);assert.equal(response.body.trends.period,period);
+  assert.equal(response.body.trends.bookings.length,length);
+  assert.equal(a.calls.at(-1).name,'matmove_admin_dashboard_trends');
+  assert.equal(a.calls.at(-1).args.p_period,period);
+ }
+});
+test('dashboard trend API rejects unsupported periods and blocks finance series for non-financial staff',async()=>{
+ const overview={actor,generatedAt:new Date(now).toISOString(),modules:[{id:'customers',title:'Customers',permission:'customers',status:'ok',count:'1',groups:[],completedMoney:null,unverifiedCompleted:null,message:null}],recentBookings:[]};
+ const trends={actor,period:'daily',generatedAt:new Date(now).toISOString(),bookings:makeDailyTrendPoints(),registrations:makeDailyTrendPoints(),platformFees:null};
+ const a=api({overview,trends});const invalid=res();
+ await a.handler({method:'GET',url:'/api/admin-staff',query:{view:'report-overview',period:'yearly'}},invalid);
+ assert.equal(invalid.code,400);assert.equal(a.calls.length,0);
+ const denied=api({overview,trends:{...trends,platformFees:makeDailyTrendPoints().map(point=>({...point,minor:'1',currency:'SLE'}))}});
+ const response=res();await denied.handler({method:'GET',url:'/api/admin-staff',query:{view:'report-overview'}},response);
+ assert.equal(response.code,503);assert.match(response.body.error,/not confirmed/);
+});
+function makeDailyTrendPoints(){
+ return Array.from({length:30},(_,index)=>({date:new Date(Date.UTC(2026,9,30+index,12)).toISOString().slice(0,10),total:'0',completed:'0',cancelled:'0'}));
+}
 test('existing API dispatches reports without running staff mutations',async()=>{
  const a=api();const handler=createHandler({authorize:a.authorize,env});const r=res();await handler({method:'GET',url:'/api/admin-staff?view=report-catalog'},r);
  assert.equal(r.code,200);assert.deepEqual(r.body.reports,[definition]);assert.equal(a.calls[0].name,'matmove_admin_report_catalog');
