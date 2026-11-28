@@ -3,6 +3,7 @@ import { useState, useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Activity,
+  Bell,
   MessageCircle,
   ChevronDown,
   ArrowRightLeft,
@@ -134,6 +135,9 @@ export default function AdminLayout({
     try { return sessionStorage.getItem('matmove-admin-sidebar-collapsed') === '1'; } catch { return false; }
   });
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  const [liveNotices, setLiveNotices] = useState<Array<{id:string;label:string;path:string;createdAt:number}>>([]);
+  const [livePanelOpen, setLivePanelOpen] = useState(false);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   useEffect(() => {
     const online = () => setNetworkOnline(true);
@@ -142,6 +146,48 @@ export default function AdminLayout({
     window.addEventListener('offline', offline);
     return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   }, []);
+  useEffect(() => {
+    if (!access?.id || access.is_active !== true) {
+      setRealtimeConnected(false);
+      return;
+    }
+    const channel = supabase.channel('matmove-admin-live-' + access.id);
+    const timers: ReturnType<typeof window.setTimeout>[] = [];
+    let subscriptions = 0;
+    const notify = (label: string, path: string) => {
+      const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+      const createdAt = Date.now();
+      setLiveNotices(current => [{ id, label, path, createdAt }, ...current].slice(0, 8));
+      timers.push(window.setTimeout(() => setLiveNotices(current => current.filter(item => item.id !== id)), 12000));
+    };
+    const listen = (permission: string, table: string, event: 'INSERT' | 'UPDATE', label: string, path: string) => {
+      if (!canAccess(access, permission)) return;
+      channel.on('postgres_changes', { event, schema: 'public', table }, () => notify(label, path));
+      subscriptions += 1;
+    };
+
+    // Every feed is permission-gated in the UI and remains subject to the table's RLS policy.
+    listen('dispatch', 'bookings', 'INSERT', 'New ride or delivery request', '/dispatch');
+    listen('dispatch', 'bookings', 'UPDATE', 'Ride or delivery status updated', '/dispatch');
+    listen('customers', 'profiles', 'INSERT', 'New customer registration', '/customers');
+    listen('kyc', 'kyc_submissions', 'INSERT', 'New KYC submission', '/kyc');
+    listen('kyc', 'kyc_submissions', 'UPDATE', 'KYC review status updated', '/kyc');
+    listen('financials', 'wallet_transactions', 'INSERT', 'Wallet transaction recorded', '/financials');
+    listen('transactions', 'wallet_transactions', 'INSERT', 'Wallet transaction recorded', '/transactions');
+    listen('transactions', 'payment_transactions', 'UPDATE', 'Payment status updated', '/transactions');
+    listen('financials', 'payment_transactions', 'UPDATE', 'Payment status updated', '/transactions');
+    listen('payouts', 'payment_transactions', 'UPDATE', 'Payout payment status updated', '/payouts');
+    listen('support', 'matmove_support_conversations', 'INSERT', 'New customer support request', '/support');
+    listen('support', 'matmove_support_messages', 'INSERT', 'New support message received', '/support');
+
+    if (!subscriptions) return () => { timers.forEach(timer => window.clearTimeout(timer)); };
+    channel.subscribe(status => setRealtimeConnected(status === 'SUBSCRIBED'));
+    return () => {
+      timers.forEach(timer => window.clearTimeout(timer));
+      setRealtimeConnected(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [access?.id, access?.is_active, access?.is_owner, access?.permissions]);
 
   const [gamesExpanded, setGamesExpanded] = useState(location.pathname === '/games');
   const [travelExpanded, setTravelExpanded] = useState(location.pathname === '/travel');
@@ -512,8 +558,33 @@ export default function AdminLayout({
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <span role="status" className={`hidden rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${networkOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{networkOnline ? 'Online' : 'Offline · showing last view'}</span>
+            <div className="relative">
+              <button type="button" onClick={() => setLivePanelOpen(open => !open)} aria-label="Live activity notifications" aria-expanded={livePanelOpen} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:text-emerald-700">
+                <Bell size={18} />
+                {liveNotices.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-black text-white">{liveNotices.length > 9 ? '9+' : liveNotices.length}</span>}
+              </button>
+              {livePanelOpen && (
+                <div className="absolute right-0 top-[calc(100%+10px)] z-[70] w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <div><p className="text-sm font-black text-slate-900">Live activity</p><p className="mt-0.5 text-[10px] text-slate-500">{realtimeConnected ? 'Realtime connected' : 'Waiting for realtime connection'}</p></div>
+                    <button type="button" onClick={() => setLiveNotices([])} className="rounded-lg px-2 py-1 text-[11px] font-bold text-slate-500 hover:bg-slate-100">Clear</button>
+                  </div>
+                  <div className="max-h-[min(420px,65vh)] overflow-y-auto p-2" aria-live="polite">
+                    {liveNotices.length ? liveNotices.map(notice => (
+                      <div key={notice.id} className="flex items-start gap-2 rounded-xl px-3 py-3 transition hover:bg-emerald-50/70">
+                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                        <div className="min-w-0 flex-1">
+                          <Link to={notice.path} onClick={() => setLivePanelOpen(false)} className="text-xs font-bold text-slate-800 hover:text-emerald-700">{notice.label}</Link>
+                          <p className="mt-1 text-[10px] text-slate-400">{new Date(notice.createdAt).toLocaleTimeString()}</p>
+                        </div>
+                        <button type="button" onClick={() => setLiveNotices(current => current.filter(item => item.id !== notice.id))} aria-label="Dismiss notification" className="rounded-md p-1 text-slate-400 hover:bg-white hover:text-slate-700"><X size={13}/></button>
+                      </div>
+                    )) : <p className="px-4 py-8 text-center text-xs text-slate-500">You're all caught up. New permitted activity will appear here.</p>}
+                  </div>
+                </div>
+              )}
+            </div>
             <AdminAssistance key={access?.id || 'signed-out'} />
-
           </div>
         </header>
 
