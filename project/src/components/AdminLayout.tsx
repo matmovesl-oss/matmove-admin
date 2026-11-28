@@ -167,21 +167,21 @@ export default function AdminLayout({
     };
 
     // Every feed is permission-gated in the UI and remains subject to the table's RLS policy.
-    listen(livePermissions.dispatch, 'bookings', 'INSERT', 'New ride or delivery request', '/dispatch');
+    listen(liveCanDispatch, 'bookings', 'INSERT', 'New ride or delivery request', '/dispatch');
     listen('dispatch', 'bookings', 'UPDATE', 'Ride or delivery status updated', '/dispatch');
-    listen(livePermissions.customers, 'profiles', 'INSERT', 'New customer registration', '/customers');
-    listen(livePermissions.kyc, 'kyc_submissions', 'INSERT', 'New KYC submission', '/kyc');
+    listen(liveCanCustomers, 'profiles', 'INSERT', 'New customer registration', '/customers');
+    listen(liveCanKyc, 'kyc_submissions', 'INSERT', 'New KYC submission', '/kyc');
     listen('kyc', 'kyc_submissions', 'UPDATE', 'KYC review status updated', '/kyc');
-    if (livePermissions.financials || livePermissions.transactions) {
-      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wallet_transactions' }, () => notify('Wallet transaction recorded', livePermissions.financials ? '/financials' : '/transactions'));
+    if (liveCanFinancials || liveCanTransactions) {
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wallet_transactions' }, () => notify('Wallet transaction recorded', liveCanFinancials ? '/financials' : '/transactions'));
       subscriptions += 1;
     }
-    if (livePermissions.financials || livePermissions.transactions || livePermissions.payouts) {
-      channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'payment_transactions' }, () => notify('Payment status updated', livePermissions.payouts && !livePermissions.transactions && !livePermissions.financials ? '/payouts' : '/transactions'));
+    if (liveCanFinancials || liveCanTransactions || liveCanPayouts) {
+      channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'payment_transactions' }, () => notify('Payment status updated', liveCanPayouts && !liveCanTransactions && !liveCanFinancials ? '/payouts' : '/transactions'));
       subscriptions += 1;
     }
-    listen(livePermissions.support, 'matmove_support_conversations', 'INSERT', 'New customer support request', '/support');
-    listen(livePermissions.support, 'matmove_support_messages', 'INSERT', 'New support message received', '/support');
+    listen(liveCanSupport, 'matmove_support_conversations', 'INSERT', 'New customer support request', '/support');
+    listen(liveCanSupport, 'matmove_support_messages', 'INSERT', 'New support message received', '/support');
 
     if (!subscriptions) return () => { timers.forEach(timer => window.clearTimeout(timer)); };
     channel.subscribe(status => setRealtimeConnected(status === 'SUBSCRIBED'));
@@ -190,7 +190,7 @@ export default function AdminLayout({
       setRealtimeConnected(false);
       void supabase.removeChannel(channel);
     };
-  }, [liveUserId, liveActive, livePermissions.dispatch, livePermissions.customers, livePermissions.kyc, livePermissions.financials, livePermissions.transactions, livePermissions.payouts, livePermissions.support]);
+  }, [liveUserId, liveActive, liveCanDispatch, liveCanCustomers, liveCanKyc, liveCanFinancials, liveCanTransactions, liveCanPayouts, liveCanSupport]);
 
   const [gamesExpanded, setGamesExpanded] = useState(location.pathname === '/games');
   const [travelExpanded, setTravelExpanded] = useState(location.pathname === '/travel');
@@ -213,12 +213,13 @@ export default function AdminLayout({
   const owner = access?.is_active === true && access?.is_owner === true;
   const liveUserId = access?.id || '';
   const liveActive = access?.is_active === true;
-  const livePermissions = {
-    dispatch: canAccess(access, 'dispatch'), customers: canAccess(access, 'customers'),
-    kyc: canAccess(access, 'kyc'), financials: canAccess(access, 'financials'),
-    transactions: canAccess(access, 'transactions'), payouts: canAccess(access, 'payouts'),
-    support: canAccess(access, 'support'),
-  };
+  const liveCanDispatch = canAccess(access, 'dispatch');
+  const liveCanCustomers = canAccess(access, 'customers');
+  const liveCanKyc = canAccess(access, 'kyc');
+  const liveCanFinancials = canAccess(access, 'financials');
+  const liveCanTransactions = canAccess(access, 'transactions');
+  const liveCanPayouts = canAccess(access, 'payouts');
+  const liveCanSupport = canAccess(access, 'support');
 
   async function handleSignOut() {
     if (signingOut) return;
