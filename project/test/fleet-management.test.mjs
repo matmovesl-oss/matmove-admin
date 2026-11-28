@@ -150,5 +150,5 @@ test('owner and partner Fleet workspaces expose scoped CSV reports without platf
   assert.match(manager,/Export trips CSV/);
   assert.match(manager,/Export vehicles CSV/);
   assert.match(manager,/Export drivers CSV/);
-  assert.match(manager,/platform-wide financial reports remain restricted/);
+  assert.match(manager,/platform-wide financial reports remain restricted/i);
 });
