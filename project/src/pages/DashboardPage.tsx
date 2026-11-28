@@ -18,6 +18,22 @@ type Module = {
   message: string | null;
 };
 
+type TrendPoint = {
+  date: string;
+  total?: string;
+  completed?: string;
+  cancelled?: string;
+  minor?: string;
+  currency?: string;
+};
+type DashboardTrends = {
+  actor: string;
+  period: 'daily' | 'weekly' | 'monthly';
+  generatedAt: string;
+  bookings: (TrendPoint & { total: string; completed: string; cancelled: string })[];
+  registrations: (TrendPoint & { total: string })[];
+  platformFees: (TrendPoint & { minor: string; currency: 'SLE' })[] | null;
+};
 type Overview = {
   actor: string;
   generatedAt: string;
@@ -31,6 +47,7 @@ type Overview = {
     pickup_location: string | null;
     destination_location: string | null;
   }[];
+  trends: DashboardTrends;
 };
 
 type Treasury = {
@@ -55,6 +72,40 @@ function money(value: string, currency: string) {
 
 function time(value: string | null | undefined) {
   return value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : 'Not supplied';
+}
+
+function TrendBars({ title, points, valueKey, period, moneyValues = false }: {
+  title: string;
+  points: TrendPoint[];
+  valueKey: 'total' | 'minor';
+  period: DashboardTrends['period'];
+  moneyValues?: boolean;
+}) {
+  const values = points.map(point => BigInt(point[valueKey] || '0'));
+  const maximum = values.reduce((a, b) => a > b ? a : b, 0n);
+  const formatDate = (value: string) => {
+    const date = new Date(value + 'T12:00:00');
+    return period === 'monthly' ? date.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }) :
+      date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  };
+  const formatValue = (value: string) => moneyValues ? money(value, 'SLE') : count(value);
+  return (
+    <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:shadow-lg">
+      <div className="flex items-start justify-between gap-3">
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{period} trend</p><h3 className="mt-1 text-base font-bold text-slate-900">{title}</h3></div>
+        <span className="rounded-full bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-500">{points.length} periods</span>
+      </div>
+      <div className="mt-5 grid h-36 items-end gap-1" style={{ gridTemplateColumns: 'repeat(' + points.length + ', minmax(0, 1fr))' }} role="img" aria-label={title + ' chart: ' + points.map(point => formatDate(point.date) + ' ' + formatValue(point[valueKey] || '0')).join('; ')}>
+        {points.map((point, index) => {
+          const value = values[index];
+          const height = maximum > 0n ? Math.max(3, Number((value * 100n) / maximum)) : 3;
+          return <div key={point.date} className="flex h-full items-end" title={formatDate(point.date) + ': ' + formatValue(point[valueKey] || '0')}><div className="w-full rounded-t-sm bg-gradient-to-t from-emerald-700 to-emerald-400 transition-all duration-300" style={{ height: height + '%' }} /></div>;
+        })}
+      </div>
+      <div className="mt-2 flex justify-between text-[10px] font-medium text-slate-400"><span>{points[0] ? formatDate(points[0].date) : ''}</span><span>{points[Math.floor(points.length / 2)] ? formatDate(points[Math.floor(points.length / 2)].date) : ''}</span><span>{points[points.length - 1] ? formatDate(points[points.length - 1].date) : ''}</span></div>
+      <p className="mt-3 text-xs text-slate-500">Latest period: <strong className="text-slate-800">{formatValue(points[points.length - 1]?.[valueKey] || '0')}</strong></p>
+    </article>
+  );
 }
 
 function DistributionChart({ module }: { module: Module }) {
@@ -87,10 +138,20 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Monitoring is temporarily unavailable.';
 }
 
-function overviewValid(value: any, userId: string): value is Overview {
+function overviewValid(value: any, userId: string, period: DashboardTrends['period']): value is Overview {
+  const trend = value?.trends;
+  const dateKey = (item: any) => typeof item?.date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(item.date) && Number.isFinite(Date.parse(item.date + 'T00:00:00Z'));
+  const trendPoints = (items: any, kind: 'bookings' | 'registrations' | 'fees') =>
+    Array.isArray(items) && items.length === (period === 'daily' ? 30 : 12) && items.every((item: any) =>
+      dateKey(item) && integer(kind === 'fees' ? item.minor : item.total) &&
+      (kind !== 'fees' || item.currency === 'SLE') &&
+      (kind !== 'bookings' || integer(item.completed) && integer(item.cancelled)));
   return (
     value?.actor === userId &&
     Number.isFinite(Date.parse(value.generatedAt)) &&
+    trend?.actor === userId && trend.period === period && Number.isFinite(Date.parse(trend.generatedAt)) &&
+    trendPoints(trend.bookings, 'bookings') && trendPoints(trend.registrations, 'registrations') &&
+    (trend.platformFees === null || trendPoints(trend.platformFees, 'fees')) &&
     Array.isArray(value.modules) &&
     Array.isArray(value.recentBookings) &&
     value.modules.every(
@@ -186,6 +247,9 @@ export default function DashboardPage() {
   current.current = stamp;
 
   const [reload, setReload] = useState(0);
+  const [period, setPeriod] = useState<DashboardTrends['period']>('daily');
+  const periodRef = useRef(period);
+  periodRef.current = period;
   const [loadedStamp, setLoadedStamp] = useState('');
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -202,7 +266,7 @@ export default function DashboardPage() {
     let live = true;
     let inFlight = false;
     let activeController: AbortController | null = null;
-    const valid = () => live && current.current === stamp;
+    const valid = () => live && current.current === stamp && periodRef.current === period;
 
     const identityChanged = snapshotStamp.current !== stamp;
     if (identityChanged) {
@@ -245,12 +309,12 @@ export default function DashboardPage() {
       const db = async () => {
         try {
           const response = await adminFetch(
-            '/api/admin-staff?' + new URLSearchParams({ view: 'report-overview', actor: access!.id }),
+            '/api/admin-staff?' + new URLSearchParams({ view: 'report-overview', actor: access!.id, period }),
             { signal: controller.signal }
           );
           const body = await response.json();
           if (!response.ok) throw new Error(body.error || 'System monitoring unavailable.');
-          if (!overviewValid(body, access!.id)) throw new Error('System monitoring response was not confirmed.');
+          if (!overviewValid(body, access!.id, period)) throw new Error('System monitoring response was not confirmed.');
           if (valid()) {
             setOverview({
               ...body,
@@ -319,7 +383,7 @@ export default function DashboardPage() {
       window.removeEventListener?.('online', onOnline);
       window.removeEventListener?.('offline', onOffline);
     };
-  }, [stamp, allowed, financial, reload]);
+  }, [stamp, allowed, financial, reload, period]);
 
   const ready = loadedStamp === stamp;
   const modules =
@@ -350,7 +414,15 @@ export default function DashboardPage() {
                 Auto-refresh every 60 seconds while this page is visible. Active requests do not overlap.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600">
+                Chart period
+                <select value={period} onChange={event => setPeriod(event.target.value as DashboardTrends['period'])} className="rounded-lg border-0 bg-transparent py-1 text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="daily">Daily · 30 days</option>
+                  <option value="weekly">Weekly · 12 weeks</option>
+                  <option value="monthly">Monthly · 12 months</option>
+                </select>
+              </label>
               <Link to="/reports" className="rounded-xl border bg-white px-4 py-3 text-sm font-semibold">
                 Reports & CSV
               </Link>
@@ -470,6 +542,20 @@ export default function DashboardPage() {
                       )}
                     </article>
                   ))}
+                </section>
+              )}
+              {overview.trends && (
+                <section aria-label="Live platform trends" className="space-y-3">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div><p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Performance analytics</p><h2 className="text-lg font-black tracking-tight text-slate-900">Platform trends</h2></div>
+                    <p className="text-xs text-slate-500">Sierra Leone local time · Updated {time(overview.trends.generatedAt)}</p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                    {canAccess(access, 'dispatch') && <TrendBars title="Ride & delivery bookings" points={overview.trends.bookings} valueKey="total" period={period} />}
+                    <TrendBars title="New user registrations" points={overview.trends.registrations} valueKey="total" period={period} />
+                    {canAccess(access, 'financials') && overview.trends.platformFees && <TrendBars title="Recorded platform fees" points={overview.trends.platformFees} valueKey="minor" period={period} moneyValues />}
+                  </div>
+                  {canAccess(access, 'financials') && <p className="text-xs text-slate-500">Platform fees include released ride fees and completed merchant payment fees recorded in the database. They are not the same as live escrow balances or net profit.</p>}
                 </section>
               )}
               {(() => {
