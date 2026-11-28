@@ -83,7 +83,7 @@ export function createReportHandler({authorize=requireAdmin,env=process.env,now=
      throw failure(503,'Dashboard trends are unavailable. Apply the dashboard trends migration and retry.');
     }
     const trends=trendResult.data;
-    const dateKey=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'));
+    const dateKey=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'));
     const points=(value,kind)=>Array.isArray(value)&&value.length===(period==='daily'?30:12)&&value.every(point=>
      point&&dateKey(point.date)&&count(kind==='fees'?point.minor:point.total)&&
      (kind!=='fees'||point.currency==='SLE')&&
