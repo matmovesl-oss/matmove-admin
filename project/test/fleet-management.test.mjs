@@ -124,3 +124,17 @@ test('Fleet Manager workspace cannot fall through to the Admin Console and is pr
   assert.match(managerPage,/Driver invitations/);
   assert.match(ownerPage,/Driver invitations/);
 });
+
+test('Main Owner can open a read-only Fleet design preview without any Fleet database tables',async()=>{
+  const app=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8');
+  const preview=await readFile(new URL('../src/pages/FleetDesignPreviewPage.tsx',import.meta.url),'utf8');
+  const ownerPage=await readFile(new URL('../src/pages/FleetManagementPage.tsx',import.meta.url),'utf8');
+  assert.match(app,/path="\/fleet-preview"/);
+  assert.match(app,/access\.is_owner\?<FleetDesignPreviewPage\/>/);
+  assert.match(preview,/Read-only walkthrough/);
+  assert.match(preview,/Main Owner view/);
+  assert.match(preview,/Partner Fleet Manager view/);
+  assert.match(preview,/Every name, figure, vehicle and location on this page is sample data/);
+  assert.match(preview,/Illustrative only/);
+  assert.match(ownerPage,/to="\/fleet-preview"/);
+});
