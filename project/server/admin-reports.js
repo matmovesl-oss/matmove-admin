@@ -44,6 +44,8 @@ export function createReportHandler({authorize=requireAdmin,env=process.env,now=
    if(req.method!=='GET')throw failure(405,'Use GET for reports.');
    const q=query(req);
    if(!['report-catalog','report-page','report-overview'].includes(q.view))throw failure(400,'Unknown report view.');
+   if(q.view==='report-overview'&&q.period&&!['daily','weekly','monthly'].includes(q.period))throw failure(400,'Choose a daily, weekly or monthly dashboard period.');
+   if(q.view!=='report-overview'&&q.period)throw failure(400,'Chart periods are only valid for the dashboard overview.');
    const {client,user,access}=await authorize(req,PERMISSION_KEYS,{env,maxTotpAgeSeconds:req.method==='POST'?300:undefined});
    if(q.actor&&q.actor!==user.id)throw failure(409,'Your signed-in account changed. Reopen Reports.');
    const catalog=await client.rpc('matmove_admin_report_catalog',{p_actor:user.id});if(catalog.error)rpcError(catalog.error);
@@ -94,7 +96,6 @@ export function createReportHandler({authorize=requireAdmin,env=process.env,now=
     overview.trends=trends;
     return res.status(200).json(overview);
    }
-   if(q.period)throw failure(400,'Chart periods are only valid for the dashboard overview.');
    if(q.view==='report-catalog'){
     if(q.report||q.cursor)throw failure(400,'Invalid catalog request.');
     return res.status(200).json({actor:user.id,reports:[...reports,...gatewayReports],generatedAt:new Date(now()).toISOString()});
