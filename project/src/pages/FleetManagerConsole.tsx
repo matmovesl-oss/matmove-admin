@@ -23,7 +23,7 @@ type Trip = {
 const money = (value?:number|null) => value==null ? '—' : 'SLE ' + Number(value).toLocaleString('en-SL',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fleetTabs = [['overview','Overview'],['vehicles','Vehicles'],['drivers','Drivers'],['trips','Trips']] as const;
 
-export default function FleetManagerConsole() {
+export default function FleetManagerConsole({recovery=false,onRecoveryDone=()=>{}}:{recovery?:boolean;onRecoveryDone?:()=>void}) {
   const [memberships,setMemberships] = useState<Membership[]>([]);
   const [selectedFleetId,setSelectedFleetId] = useState('');
   const [managerId,setManagerId] = useState('');
@@ -46,13 +46,13 @@ export default function FleetManagerConsole() {
       setManagerId(result.data.id);
       setMemberships(rows);
       setSelectedFleetId(current=>current && rows.some(row=>row.fleetId===current)?current:rows[0].fleetId);
-      setSetupRequired(result.data.requiresPasswordSetup===true);
+      setSetupRequired(result.data.requiresPasswordSetup===true || recovery);
     } catch(e) {
       setInitialError(e instanceof Error?e.message:'Fleet Manager access could not be verified.');
     } finally {
       setInitialLoading(false);
     }
-  },[]);
+  },[recovery]);
 
   useEffect(()=>{void loadManager();},[loadManager]);
 
@@ -73,6 +73,7 @@ export default function FleetManagerConsole() {
       });
       if(touch.error)throw touch.error;
       setNewPassword('');setConfirmPassword('');setSetupRequired(false);
+      onRecoveryDone();
       await loadManager();
     } catch(e) {
       setInitialError(e instanceof Error?e.message:'Your Fleet Manager password could not be updated.');
