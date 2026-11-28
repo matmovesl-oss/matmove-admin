@@ -147,11 +147,11 @@ export default function AdminLayout({
     return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   }, []);
   useEffect(() => {
-    if (!access?.id || access.is_active !== true) {
+    if (!liveUserId || !liveActive) {
       setRealtimeConnected(false);
       return;
     }
-    const channel = supabase.channel('matmove-admin-live-' + access.id);
+    const channel = supabase.channel('matmove-admin-live-' + liveUserId);
     const timers: ReturnType<typeof window.setTimeout>[] = [];
     let subscriptions = 0;
     const notify = (label: string, path: string) => {
@@ -160,25 +160,28 @@ export default function AdminLayout({
       setLiveNotices(current => [{ id, label, path, createdAt }, ...current].slice(0, 8));
       timers.push(window.setTimeout(() => setLiveNotices(current => current.filter(item => item.id !== id)), 12000));
     };
-    const listen = (permission: string, table: string, event: 'INSERT' | 'UPDATE', label: string, path: string) => {
-      if (!canAccess(access, permission)) return;
+    const listen = (allowed: boolean, table: string, event: 'INSERT' | 'UPDATE', label: string, path: string) => {
+      if (!allowed) return;
       channel.on('postgres_changes', { event, schema: 'public', table }, () => notify(label, path));
       subscriptions += 1;
     };
 
     // Every feed is permission-gated in the UI and remains subject to the table's RLS policy.
-    listen('dispatch', 'bookings', 'INSERT', 'New ride or delivery request', '/dispatch');
+    listen(livePermissions.dispatch, 'bookings', 'INSERT', 'New ride or delivery request', '/dispatch');
     listen('dispatch', 'bookings', 'UPDATE', 'Ride or delivery status updated', '/dispatch');
-    listen('customers', 'profiles', 'INSERT', 'New customer registration', '/customers');
-    listen('kyc', 'kyc_submissions', 'INSERT', 'New KYC submission', '/kyc');
+    listen(livePermissions.customers, 'profiles', 'INSERT', 'New customer registration', '/customers');
+    listen(livePermissions.kyc, 'kyc_submissions', 'INSERT', 'New KYC submission', '/kyc');
     listen('kyc', 'kyc_submissions', 'UPDATE', 'KYC review status updated', '/kyc');
-    listen('financials', 'wallet_transactions', 'INSERT', 'Wallet transaction recorded', '/financials');
-    listen('transactions', 'wallet_transactions', 'INSERT', 'Wallet transaction recorded', '/transactions');
-    listen('transactions', 'payment_transactions', 'UPDATE', 'Payment status updated', '/transactions');
-    listen('financials', 'payment_transactions', 'UPDATE', 'Payment status updated', '/transactions');
-    listen('payouts', 'payment_transactions', 'UPDATE', 'Payout payment status updated', '/payouts');
-    listen('support', 'matmove_support_conversations', 'INSERT', 'New customer support request', '/support');
-    listen('support', 'matmove_support_messages', 'INSERT', 'New support message received', '/support');
+    if (livePermissions.financials || livePermissions.transactions) {
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wallet_transactions' }, () => notify('Wallet transaction recorded', livePermissions.financials ? '/financials' : '/transactions'));
+      subscriptions += 1;
+    }
+    if (livePermissions.financials || livePermissions.transactions || livePermissions.payouts) {
+      channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'payment_transactions' }, () => notify('Payment status updated', livePermissions.payouts && !livePermissions.transactions && !livePermissions.financials ? '/payouts' : '/transactions'));
+      subscriptions += 1;
+    }
+    listen(livePermissions.support, 'matmove_support_conversations', 'INSERT', 'New customer support request', '/support');
+    listen(livePermissions.support, 'matmove_support_messages', 'INSERT', 'New support message received', '/support');
 
     if (!subscriptions) return () => { timers.forEach(timer => window.clearTimeout(timer)); };
     channel.subscribe(status => setRealtimeConnected(status === 'SUBSCRIBED'));
@@ -187,7 +190,7 @@ export default function AdminLayout({
       setRealtimeConnected(false);
       void supabase.removeChannel(channel);
     };
-  }, [access?.id, access?.is_active, access?.is_owner, access?.permissions]);
+  }, [liveUserId, liveActive, livePermissions.dispatch, livePermissions.customers, livePermissions.kyc, livePermissions.financials, livePermissions.transactions, livePermissions.payouts, livePermissions.support]);
 
   const [gamesExpanded, setGamesExpanded] = useState(location.pathname === '/games');
   const [travelExpanded, setTravelExpanded] = useState(location.pathname === '/travel');
@@ -208,6 +211,14 @@ export default function AdminLayout({
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const owner = access?.is_active === true && access?.is_owner === true;
+  const liveUserId = access?.id || '';
+  const liveActive = access?.is_active === true;
+  const livePermissions = {
+    dispatch: canAccess(access, 'dispatch'), customers: canAccess(access, 'customers'),
+    kyc: canAccess(access, 'kyc'), financials: canAccess(access, 'financials'),
+    transactions: canAccess(access, 'transactions'), payouts: canAccess(access, 'payouts'),
+    support: canAccess(access, 'support'),
+  };
 
   async function handleSignOut() {
     if (signingOut) return;
