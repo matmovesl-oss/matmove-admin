@@ -138,3 +138,17 @@ test('Main Owner can open a read-only Fleet design preview without any Fleet dat
   assert.match(preview,/Illustrative only/);
   assert.match(ownerPage,/to="\/fleet-preview"/);
 });
+
+test('owner and partner Fleet workspaces expose scoped CSV reports without platform-wide financial exports',async()=>{
+  const owner=await readFile(new URL('../src/pages/FleetManagementPage.tsx',import.meta.url),'utf8');
+  const manager=await readFile(new URL('../src/pages/FleetManagerConsole.tsx',import.meta.url),'utf8');
+  assert.match(owner,/\['reports','Reports'\]/);
+  assert.match(owner,/Export trips CSV/);
+  assert.match(owner,/Export vehicles CSV/);
+  assert.match(owner,/Export managers CSV/);
+  assert.match(manager,/\['reports','Reports'\]/);
+  assert.match(manager,/Export trips CSV/);
+  assert.match(manager,/Export vehicles CSV/);
+  assert.match(manager,/Export drivers CSV/);
+  assert.match(manager,/platform-wide financial reports remain restricted/);
+});
