@@ -140,7 +140,7 @@ function errorMessage(error: unknown) {
 
 function overviewValid(value: any, userId: string, period: DashboardTrends['period']): value is Overview {
   const trend = value?.trends;
-  const dateKey = (item: any) => typeof item?.date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(item.date) && Number.isFinite(Date.parse(item.date + 'T00:00:00Z'));
+  const dateKey = (item: any) => typeof item?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && Number.isFinite(Date.parse(item.date + 'T00:00:00Z'));
   const trendPoints = (items: any, kind: 'bookings' | 'registrations' | 'fees') =>
     Array.isArray(items) && items.length === (period === 'daily' ? 30 : 12) && items.every((item: any) =>
       dateKey(item) && integer(kind === 'fees' ? item.minor : item.total) &&
