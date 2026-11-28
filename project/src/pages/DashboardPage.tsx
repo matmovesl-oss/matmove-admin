@@ -544,7 +544,7 @@ export default function DashboardPage() {
                   ))}
                 </section>
               )}
-              {overview.trends && (
+              {overview && overview.trends && (
                 <section aria-label="Live platform trends" className="space-y-3">
                   <div className="flex flex-wrap items-end justify-between gap-2">
                     <div><p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Performance analytics</p><h2 className="text-lg font-black tracking-tight text-slate-900">Platform trends</h2></div>
