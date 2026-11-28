@@ -94,6 +94,7 @@ export function createReportHandler({authorize=requireAdmin,env=process.env,now=
     overview.trends=trends;
     return res.status(200).json(overview);
    }
+   if(q.period)throw failure(400,'Chart periods are only valid for the dashboard overview.');
    if(q.view==='report-catalog'){
     if(q.report||q.cursor)throw failure(400,'Invalid catalog request.');
     return res.status(200).json({actor:user.id,reports:[...reports,...gatewayReports],generatedAt:new Date(now()).toISOString()});
