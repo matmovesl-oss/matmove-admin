@@ -579,7 +579,7 @@ export default function AdminLayout({
                 {liveNotices.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-black text-white">{liveNotices.length > 9 ? '9+' : liveNotices.length}</span>}
               </button>
               {livePanelOpen && (
-                <div className="absolute right-0 top-[calc(100%+10px)] z-[70] w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                <div className="mm-admin-live-panel absolute right-0 top-[calc(100%+10px)] z-[70] w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                   <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                     <div><p className="text-sm font-black text-slate-900">Live activity</p><p className="mt-0.5 text-[10px] text-slate-500">{realtimeConnected ? 'Realtime connected' : 'Waiting for realtime connection'}</p></div>
                     <button type="button" onClick={() => setLiveNotices([])} className="rounded-lg px-2 py-1 text-[11px] font-bold text-slate-500 hover:bg-slate-100">Clear</button>
