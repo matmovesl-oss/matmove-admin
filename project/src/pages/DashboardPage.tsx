@@ -555,7 +555,7 @@ export default function DashboardPage() {
                     <TrendBars title="New user registrations" points={overview.trends.registrations} valueKey="total" period={period} />
                     {canAccess(access, 'financials') && overview.trends.platformFees && <TrendBars title="Recorded platform fees" points={overview.trends.platformFees} valueKey="minor" period={period} moneyValues />}
                   </div>
-                  {canAccess(access, 'financials') && <p className="text-xs text-slate-500">Platform fees include released ride fees and completed merchant payment fees recorded in the database. They are not the same as live escrow balances or net profit.</p>}
+                  {canAccess(access, 'financials') && <p className="text-xs text-slate-500">Platform fees include released digital ride fees, settled cash ride fees and completed merchant payment fees recorded in the database. They are not the same as live escrow balances or net profit.</p>}
                 </section>
               )}
               {(() => {
