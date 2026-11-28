@@ -1120,10 +1120,8 @@ for update to authenticated
 using (public.matmove_fleet_owner())
 with check (public.matmove_fleet_owner());
 
-drop policy if exists matmove_fleets_owner_delete on public.matmove_fleets;
-create policy matmove_fleets_owner_delete on public.matmove_fleets
-for delete to authenticated
-using (public.matmove_fleet_owner());
+-- Fleet organisations are suspended or closed instead of hard-deleted so that
+-- assignments and historical fleet trip links are never cascaded away.
 
 drop policy if exists matmove_fleet_memberships_select on public.matmove_fleet_memberships;
 create policy matmove_fleet_memberships_select on public.matmove_fleet_memberships
@@ -1676,7 +1674,7 @@ using (
 
 -- Explicit Data API grants: new public tables are not automatically exposed by
 -- default on Supabase projects after the October 2026 Data API change.
-grant select,insert,update,delete on public.matmove_fleets to authenticated;
+grant select,insert,update on public.matmove_fleets to authenticated;
 grant select,insert,update,delete on public.matmove_fleet_memberships to authenticated;
 grant select,insert,update,delete on public.matmove_fleet_vehicles to authenticated;
 grant select,insert,update,delete on public.matmove_fleet_driver_invites to authenticated;
