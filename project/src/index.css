@@ -276,3 +276,40 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 1023px) {
   .mm-admin-nav-list { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 }
+
+
+/* MatMove Admin premium interaction layer — shared by every authenticated module. */
+.mm-admin-page-enter { animation: mm-admin-page-in 220ms cubic-bezier(.2,.78,.22,1) both; transform-origin: 50% 12%; }
+@keyframes mm-admin-page-in { from { opacity: 0; transform: translate3d(0,8px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+.mm-admin-shell { --mm-admin-motion: cubic-bezier(.2,.78,.22,1); }
+.mm-admin-sidebar,.mm-admin-header,.mm-admin-nav-group,.mm-admin-nav-group-items,
+.mm-admin-main :is(button,a,[role="tab"],input,select,textarea) { transition-timing-function: var(--mm-admin-motion); }
+.mm-admin-nav-group > button svg,.mm-admin-nav-group-items,.mm-admin-sidebar nav a svg {
+  transition: transform 190ms var(--mm-admin-motion), opacity 190ms ease, color 190ms ease;
+}
+.mm-admin-nav-group > button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.mm-admin-main :is(button,a)[class*="rounded-"]:not(:disabled):hover { box-shadow: 0 9px 22px rgba(12,47,71,.09); }
+.mm-admin-main :is(button,a):focus-visible,.mm-admin-sidebar :is(button,a):focus-visible { outline: 3px solid rgba(72,177,210,.65); outline-offset: 3px; }
+.mm-admin-main :is(button,input,select,textarea):disabled { cursor: not-allowed; opacity: .58; }
+.mm-admin-main .overflow-x-auto { overscroll-behavior-inline: contain; scrollbar-width: thin; }
+.mm-admin-main table th { position: sticky; top: 0; z-index: 1; }
+.mm-admin-main tbody tr:focus-within { background: rgba(225,242,250,.62); }
+.mm-admin-skeleton {
+  position: relative; overflow: hidden;
+  background: linear-gradient(100deg,rgba(218,231,239,.62) 20%,rgba(244,249,252,.92) 42%,rgba(218,231,239,.62) 64%);
+  background-size: 220% 100%; animation: mm-admin-shimmer 1.35s linear infinite;
+}
+@keyframes mm-admin-shimmer { to { background-position-x: -220%; } }
+@media (max-width: 640px) {
+  .mm-admin-page-enter { animation-duration: 180ms; }
+  .mm-admin-main { overscroll-behavior-y: contain; }
+  .mm-admin-main :is(.overflow-x-auto,[class*="overflow-x-scroll"]) { max-width: 100%; -webkit-overflow-scrolling: touch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-admin-page-enter,.mm-admin-skeleton { animation: none !important; }
+  .mm-admin-shell *,.mm-admin-shell *::before,.mm-admin-shell *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+.mm-admin-live-panel { transform-origin: top right; animation: mm-admin-panel-in 180ms cubic-bezier(.2,.78,.22,1) both; }
+@keyframes mm-admin-panel-in { from { opacity: 0; transform: translate3d(0,-5px,0) scale(.985); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .mm-admin-live-panel { animation: none !important; } }

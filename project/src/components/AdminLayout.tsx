@@ -3,6 +3,7 @@ import { useState, useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Activity,
+  Bell,
   MessageCircle,
   ChevronDown,
   ArrowRightLeft,
@@ -64,6 +65,7 @@ const navItems = [
   { key: 'staff', name: 'Staff Governance', path: '/staff', icon: Settings },
   { key: 'staff', name: 'Android App Releases', path: '/app-releases', icon: ShieldCheck },
   { key: 'security', name: 'Security & Devices', path: '/security', icon: ShieldCheck },
+  { key: 'fleet-owner', name: 'Fleet Management', path: '/fleet', icon: Car },
   { key: 'reports', name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
   { key: 'logs', name: 'System Logs', path: '/logs', icon: FileText },
   { key: 'audit', name: 'Audit & Activity Review', path: '/audit', icon: ClipboardCheck },
@@ -95,6 +97,12 @@ const navSections = [
     paths: ['/staff', '/app-releases', '/security'],
   },
   {
+    key: 'fleet-operations',
+    name: 'Fleet Operations',
+    icon: Car,
+    paths: ['/fleet'],
+  },
+  {
     key: 'sports',
     name: 'Sports & Tournaments',
     icon: Trophy,
@@ -121,12 +129,25 @@ export default function AdminLayout({
 }: AdminLayoutProps) {
   const location = useLocation();
   const access = useAdminAccess();
+  const liveUserId = access?.id || '';
+  const liveActive = access?.is_active === true;
+  const liveCanDashboard = canAccess(access, 'dashboard');
+  const liveCanDispatch = canAccess(access, 'dispatch');
+  const liveCanCustomers = canAccess(access, 'customers');
+  const liveCanKyc = canAccess(access, 'kyc');
+  const liveCanFinancials = canAccess(access, 'financials');
+  const liveCanTransactions = canAccess(access, 'transactions');
+  const liveCanPayouts = canAccess(access, 'payouts');
+  const liveCanSupport = canAccess(access, 'support');
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return sessionStorage.getItem('matmove-admin-sidebar-collapsed') === '1'; } catch { return false; }
   });
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  const [liveNotices, setLiveNotices] = useState<Array<{id:string;label:string;path:string;createdAt:number}>>([]);
+  const [livePanelOpen, setLivePanelOpen] = useState(false);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   useEffect(() => {
     const online = () => setNetworkOnline(true);
@@ -135,6 +156,56 @@ export default function AdminLayout({
     window.addEventListener('offline', offline);
     return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   }, []);
+  useEffect(() => {
+    setLiveNotices([]);
+    setLivePanelOpen(false);
+    if (!liveUserId || !liveActive) {
+      setRealtimeConnected(false);
+      return;
+    }
+    const channel = supabase.channel('matmove-admin-live-' + liveUserId);
+    const timers: number[] = [];
+    let subscriptions = 0;
+    const notify = (label: string, path: string) => {
+      const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+      const createdAt = Date.now();
+      setLiveNotices(current => [{ id, label, path, createdAt }, ...current].slice(0, 8));
+      timers.push(window.setTimeout(() => setLiveNotices(current => current.filter(item => item.id !== id)), 12000));
+    };
+    const listen = (allowed: boolean, table: string, event: 'INSERT' | 'UPDATE', label: string, path: string) => {
+      if (!allowed) return;
+      channel.on('postgres_changes', { event, schema: 'public', table }, () => notify(label, path));
+      subscriptions += 1;
+    };
+
+    // Every feed is permission-gated in the UI and remains subject to the table's RLS policy.
+    listen(liveCanDispatch || liveCanDashboard, 'bookings', 'INSERT', 'New ride or delivery request', liveCanDispatch ? '/dispatch' : '/dashboard');
+    listen(liveCanDispatch || liveCanDashboard, 'bookings', 'UPDATE', 'Ride or delivery status updated', liveCanDispatch ? '/dispatch' : '/dashboard');
+    listen(liveCanCustomers || liveCanDashboard, 'profiles', 'INSERT', 'New customer registration', liveCanCustomers ? '/customers' : '/dashboard');
+    listen(liveCanDispatch, 'matmove_driver_presence', 'INSERT', 'Driver came online', '/dispatch');
+    listen(liveCanDispatch, 'matmove_driver_presence', 'UPDATE', 'Driver online status or location changed', '/dispatch');
+    listen(liveCanKyc, 'kyc_submissions', 'INSERT', 'New KYC submission', '/kyc');
+    listen(liveCanKyc, 'kyc_submissions', 'UPDATE', 'KYC review status updated', '/kyc');
+    if (liveCanFinancials || liveCanTransactions) {
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wallet_transactions' }, () => notify('Wallet transaction recorded', liveCanFinancials ? '/financials' : '/transactions'));
+      subscriptions += 1;
+    }
+    if (liveCanFinancials || liveCanTransactions || liveCanPayouts) {
+      channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'payment_transactions' }, () => notify('Payment status updated', liveCanPayouts && !liveCanTransactions && !liveCanFinancials ? '/payouts' : '/transactions'));
+      subscriptions += 1;
+    }
+    listen(liveCanSupport, 'matmove_support_conversations', 'INSERT', 'New customer support request', '/support');
+    listen(liveCanSupport, 'matmove_support_conversations', 'UPDATE', 'Support ticket or complaint updated', '/support');
+    listen(liveCanSupport, 'matmove_support_messages', 'INSERT', 'New support message received', '/support');
+
+    if (!subscriptions) return () => { timers.forEach(timer => window.clearTimeout(timer)); };
+    channel.subscribe(status => setRealtimeConnected(status === 'SUBSCRIBED'));
+    return () => {
+      timers.forEach(timer => window.clearTimeout(timer));
+      setRealtimeConnected(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [liveUserId, liveActive, liveCanDashboard, liveCanDispatch, liveCanCustomers, liveCanKyc, liveCanFinancials, liveCanTransactions, liveCanPayouts, liveCanSupport]);
 
   const [gamesExpanded, setGamesExpanded] = useState(location.pathname === '/games');
   const [travelExpanded, setTravelExpanded] = useState(location.pathname === '/travel');
@@ -174,6 +245,7 @@ export default function AdminLayout({
   }
 
   const visibleItems = navItems.filter((item) => {
+    if (item.key === 'fleet-owner') return owner;
     if (item.key === 'security') return true;
     if (owner) return true;
 
@@ -504,8 +576,33 @@ export default function AdminLayout({
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <span role="status" className={`hidden rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${networkOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{networkOnline ? 'Online' : 'Offline · showing last view'}</span>
+            <div className="relative">
+              <button type="button" onClick={() => setLivePanelOpen(open => !open)} aria-label="Live activity notifications" aria-expanded={livePanelOpen} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:text-emerald-700">
+                <Bell size={18} />
+                {liveNotices.length > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-black text-white">{liveNotices.length > 9 ? '9+' : liveNotices.length}</span>}
+              </button>
+              {livePanelOpen && (
+                <div className="mm-admin-live-panel absolute right-0 top-[calc(100%+10px)] z-[70] w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <div><p className="text-sm font-black text-slate-900">Live activity</p><p className="mt-0.5 text-[10px] text-slate-500">{realtimeConnected ? 'Realtime connected' : 'Waiting for realtime connection'}</p></div>
+                    <button type="button" onClick={() => setLiveNotices([])} className="rounded-lg px-2 py-1 text-[11px] font-bold text-slate-500 hover:bg-slate-100">Clear</button>
+                  </div>
+                  <div className="max-h-[min(420px,65vh)] overflow-y-auto p-2" aria-live="polite">
+                    {liveNotices.length ? liveNotices.map(notice => (
+                      <div key={notice.id} className="flex items-start gap-2 rounded-xl px-3 py-3 transition hover:bg-emerald-50/70">
+                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                        <div className="min-w-0 flex-1">
+                          <Link to={notice.path} onClick={() => setLivePanelOpen(false)} className="text-xs font-bold text-slate-800 hover:text-emerald-700">{notice.label}</Link>
+                          <p className="mt-1 text-[10px] text-slate-400">{new Date(notice.createdAt).toLocaleTimeString()}</p>
+                        </div>
+                        <button type="button" onClick={() => setLiveNotices(current => current.filter(item => item.id !== notice.id))} aria-label="Dismiss notification" className="rounded-md p-1 text-slate-400 hover:bg-white hover:text-slate-700"><X size={13}/></button>
+                      </div>
+                    )) : <p className="px-4 py-8 text-center text-xs text-slate-500">You're all caught up. New permitted activity will appear here.</p>}
+                  </div>
+                </div>
+              )}
+            </div>
             <AdminAssistance key={access?.id || 'signed-out'} />
-
           </div>
         </header>
 
@@ -519,7 +616,7 @@ export default function AdminLayout({
         )}
 
         <main className="mm-admin-main flex-1 overflow-auto p-4 sm:p-6">
-          {children}
+          <div className="mm-admin-page-enter" key={`${location.pathname}${location.search}`}>{children}</div>
         </main>
       </div>
     </div>

@@ -29,7 +29,7 @@ function query(req){
  const url=new URL(req.url||'/api/admin-staff','https://admin.invalid');
  for(const name of url.searchParams.keys())if(url.searchParams.getAll(name).length!==1)throw failure(400,'Duplicate report query parameters are not allowed.');
  const result={...Object.fromEntries(url.searchParams),...(req.query||{})};
- for(const [name,value] of Object.entries(result))if(!['view','report','cursor','actor'].includes(name)||typeof value!=='string')throw failure(400,'Invalid report query.');
+ for(const [name,value] of Object.entries(result))if(!['view','report','cursor','actor','period'].includes(name)||typeof value!=='string')throw failure(400,'Invalid report query.');
  return result;
 }
 function catalogRows(value){
@@ -44,6 +44,8 @@ export function createReportHandler({authorize=requireAdmin,env=process.env,now=
    if(req.method!=='GET')throw failure(405,'Use GET for reports.');
    const q=query(req);
    if(!['report-catalog','report-page','report-overview'].includes(q.view))throw failure(400,'Unknown report view.');
+   if(q.view==='report-overview'&&q.period&&!['daily','weekly','monthly'].includes(q.period))throw failure(400,'Choose a daily, weekly or monthly dashboard period.');
+   if(q.view!=='report-overview'&&q.period)throw failure(400,'Chart periods are only valid for the dashboard overview.');
    const {client,user,access}=await authorize(req,PERMISSION_KEYS,{env,maxTotpAgeSeconds:req.method==='POST'?300:undefined});
    if(q.actor&&q.actor!==user.id)throw failure(409,'Your signed-in account changed. Reopen Reports.');
    const catalog=await client.rpc('matmove_admin_report_catalog',{p_actor:user.id});if(catalog.error)rpcError(catalog.error);
@@ -52,6 +54,8 @@ export function createReportHandler({authorize=requireAdmin,env=process.env,now=
    const gatewayReports=GATEWAY_REPORTS.filter(r=>gatewayConfigured(env)&&canAdminAccess(access,r.permission)&&reports.some(d=>d.permission===r.permission)).map(r=>({...r,available:gatewayConfigured(env)}));
    if(q.view==='report-overview'){
     if(q.report||q.cursor)throw failure(400,'Invalid monitoring request.');
+    const period=q.period||'daily';
+    if(!['daily','weekly','monthly'].includes(period))throw failure(400,'Choose a daily, weekly or monthly dashboard period.');
     const result=await client.rpc('matmove_admin_report_overview',{p_actor:user.id});
     if(result.error){
      if(String(result.error.message||'').startsWith('FORBIDDEN:'))rpcError(result.error);
@@ -73,6 +77,23 @@ export function createReportHandler({authorize=requireAdmin,env=process.env,now=
     // A dashboard assignment alone never reveals another section's records.
     if(!canAdminAccess(access,'dispatch'))overview.recentBookings=[];
     if(overview.recentBookings.length>5||overview.recentBookings.some(b=>!b||typeof b.id!=='string'||Object.keys(b).some(k=>!['id','service_type','status','fare_amount','created_at','pickup_location','destination_location'].includes(k))))throw failure(503,'Recent booking data was not confirmed.');
+    const trendResult=await client.rpc('matmove_admin_dashboard_trends',{p_actor:user.id,p_period:period});
+    if(trendResult.error){
+     if(String(trendResult.error.message||'').startsWith('FORBIDDEN:'))rpcError(trendResult.error);
+     throw failure(503,'Dashboard trends are unavailable. Apply the dashboard trends migration and retry.');
+    }
+    const trends=trendResult.data;
+    const dateKey=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'));
+    const points=(value,kind)=>Array.isArray(value)&&value.length===(period==='daily'?30:12)&&value.every(point=>
+     point&&dateKey(point.date)&&count(kind==='fees'?point.minor:point.total)&&
+     (kind!=='fees'||point.currency==='SLE')&&
+     (kind!=='bookings'||count(point.completed)&&count(point.cancelled)));
+    if(!trends||trends.actor!==user.id||trends.period!==period||!Number.isFinite(Date.parse(trends.generatedAt))||
+     !points(trends.bookings,'bookings')||!points(trends.registrations,'registrations')||
+     (canAdminAccess(access,'financials')?!points(trends.platformFees,'fees'):trends.platformFees!==null)){
+     throw failure(503,'Dashboard trend data was not confirmed.');
+    }
+    overview.trends=trends;
     return res.status(200).json(overview);
    }
    if(q.view==='report-catalog'){

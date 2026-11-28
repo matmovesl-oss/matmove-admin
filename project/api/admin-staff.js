@@ -5,6 +5,7 @@ import {createReferralAdminHandler} from '../server/admin-referrals.js';
 import {createLoadingBonanzaAdminHandler} from '../server/admin-loading-bonanza.js';
 
 import {createReportHandler} from '../server/admin-reports.js';
+import {createFleetAdminHandler} from '../server/admin-fleet.js';
 import {requireAdmin, failure} from '../server/admin-auth.js';
 import {validPermissions, SECTION_GROUPS, PERMISSION_KEYS} from '../shared/admin-permissions.js';
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -22,11 +23,13 @@ export function createHandler({authorize=requireAdmin,env=process.env}={}){
  const reports=createReportHandler({authorize,env});
  const referrals=createReferralAdminHandler({authorize,env});
  const loadingBonanza=createLoadingBonanzaAdminHandler({authorize,env});
+ const fleet=createFleetAdminHandler({authorize,env});
  return async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({error:'Method not allowed.'});
  try{
   const view=req.query?.view??new URL(req.url||'/api/admin-staff','https://admin.invalid').searchParams.get('view');
+  if(view==='fleet')return fleet(req,res);
   if(typeof view==='string'&&view.startsWith('concierge-'))return concierge(req,res);
   if(['referral-overview','referral-page','referral-settings','referral-recovery','referral-recovery-save'].includes(view))return referrals(req,res);
   if(['loading-bonanza-overview','loading-bonanza-settings','loading-bonanza-fund'].includes(view))return loadingBonanza(req,res);

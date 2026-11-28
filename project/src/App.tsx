@@ -33,6 +33,9 @@ const CashPaymentsPage = lazy(() => import('./pages/CashPaymentsPage'));
 const StaffPasswordPage = lazy(() => import('./pages/StaffPasswordPage'));
 const AppReleasePage = lazy(() => import('./pages/AppReleasePage'));
 const AdminSecurityPage = lazy(() => import('./pages/AdminSecurityPage'));
+const FleetManagementPage = lazy(() => import('./pages/FleetManagementPage'));
+const FleetManagerConsole = lazy(() => import('./pages/FleetManagerConsole'));
+const FleetDesignPreviewPage = lazy(() => import('./pages/FleetDesignPreviewPage'));
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import LoginPage from './pages/LoginPage';
@@ -105,6 +108,8 @@ function Console({session,recovery,onRecoveryDone}:{session:any;recovery:boolean
  <Route path="/customers" element={<Gate access={access} section="customers"><UsersPage/></Gate>}/>
  <Route path="/staff" element={<Gate access={access} section="staff"><StaffGovernancePage/></Gate>}/>
  <Route path="/security" element={<AdminSecurityPage/>}/>
+ <Route path="/fleet" element={access.is_owner?<FleetManagementPage/>:<Denied message="Fleet organisation administration is reserved for the Main Owner."/>}/>
+ <Route path="/fleet-preview" element={access.is_owner?<FleetDesignPreviewPage/>:<Denied message="Fleet design previews are reserved for the Main Owner."/>}/>
   <Route path="/app-releases" element={<Gate access={access} section="staff"><AppReleasePage/></Gate>}/>
  <Route path="/logs" element={<Gate access={access} section="logs"><LogsPage/></Gate>}/>
  <Route path="/audit" element={<Gate access={access} section="logs"><AuditPage/></Gate>}/>
@@ -207,6 +212,69 @@ function AdminSessionGuard({children}:{children:React.ReactNode}){
  return <>{children}{warning&&<div className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/70 p-4"><section role="dialog" aria-modal="true" aria-labelledby="admin-idle-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><h2 id="admin-idle-title" className="text-lg font-bold text-slate-900">Your Admin session is about to expire</h2><p className="mt-2 text-sm leading-6 text-slate-600">You have been inactive for 13 minutes. MatMove Admin will sign you out after 15 minutes of inactivity.</p><div className="mt-5 flex flex-wrap gap-3"><button type="button" disabled={checking} onClick={()=>void continueSession()} className="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50">{checking?'Checking…':'Continue working'}</button><button type="button" disabled={checking} onClick={()=>void supabase.auth.signOut({scope:'local'})} className="min-h-11 rounded-xl border px-4 py-2 font-semibold">Sign out</button></div></section></div>}</>;
 }
 
+
+function AuthenticatedWorkspace({session,recovery,onRecoveryDone}:{session:any;recovery:boolean;onRecoveryDone:()=>void}) {
+ const [workspace,setWorkspace]=useState<'checking'|'admin'|'fleet'|'denied'>('checking');
+ const [message,setMessage]=useState('');
+ const [retry,setRetry]=useState(0);
+
+ useEffect(()=>{
+  let live=true;
+  setWorkspace('checking');setMessage('');
+  void (async()=>{
+   const admin=await supabase.rpc('matmove_admin_me');
+   if(admin.error)throw new Error('Admin access could not be verified. Connect to the internet and retry.');
+   if(admin.data?.id===session.user.id&&admin.data?.is_active===true){
+    if(live)setWorkspace('admin');
+    return;
+   }
+   const fleet=await supabase.rpc('matmove_fleet_manager_me');
+   if(fleet.error)throw new Error('Fleet Manager access could not be verified. The fleet security setup may not yet be available.');
+   if(fleet.data?.id===session.user.id&&fleet.data?.isActive===true&&Array.isArray(fleet.data?.memberships)&&fleet.data.memberships.length>0){
+    if(live)setWorkspace('fleet');
+    return;
+   }
+   if(live){
+    setMessage('This account has no active MatMove Admin or Fleet Manager assignment.');
+    setWorkspace('denied');
+   }
+  })().catch(error=>{
+   if(live){
+    setMessage(error instanceof Error?error.message:'Workspace access could not be verified.');
+    setWorkspace('denied');
+   }
+  });
+  return()=>{live=false;};
+ },[session.user.id,retry]);
+
+ async function startAdminSession(){
+  const result=await supabase.rpc('matmove_admin_session_touch',{
+   p_device_label:adminDeviceLabel(),
+   p_user_agent:typeof navigator!=='undefined'?navigator.userAgent:'',
+  });
+  if(result.error)throw new Error(result.error.message||'Admin session could not be registered. Access remains blocked.');
+ }
+ async function startFleetSession(){
+  const membership=await supabase.rpc('matmove_fleet_manager_me');
+  if(membership.error)throw new Error('Fleet Manager membership could not be checked.');
+  // Brand-new invitees set their own password in the Fleet workspace before
+  // their first registry session is created.
+  if(membership.data?.requiresPasswordSetup===true)return;
+  const result=await supabase.rpc('matmove_fleet_session_touch',{
+   p_device_label:adminDeviceLabel(),
+   p_user_agent:typeof navigator!=='undefined'?navigator.userAgent:'',
+  });
+  if(result.error)throw new Error(result.error.message||'Fleet Manager session could not be registered. Access remains blocked.');
+ }
+
+ if(workspace==='checking')return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">Checking your MatMove workspace…</div>;
+ if(workspace==='denied')return <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4"><section className="w-full max-w-lg rounded-2xl border bg-white p-6 shadow-xl"><h1 className="text-xl font-bold text-slate-950">Workspace access unavailable</h1><p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-900">{message}</p><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={()=>setRetry(value=>value+1)} className="min-h-11 rounded-xl bg-emerald-700 px-4 font-bold text-white">Retry access check</button><button type="button" onClick={()=>void supabase.auth.signOut({scope:'local'})} className="min-h-11 rounded-xl border px-4 font-semibold">Sign out</button></div></section></div>;
+
+ if(workspace==='admin')return <StaffMfaGate key={session.user.id} userId={session.user.id} workspace="admin" onVerified={startAdminSession}><AdminStepUpProvider><AdminSessionGuard><Console key={session.user.id} session={session} recovery={recovery} onRecoveryDone={onRecoveryDone}/></AdminSessionGuard></AdminStepUpProvider></StaffMfaGate>;
+
+ return <StaffMfaGate key={session.user.id} userId={session.user.id} workspace="fleet" onVerified={startFleetSession}><Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">Loading Fleet Manager workspace…</div>}><FleetManagerConsole recovery={recovery} onRecoveryDone={onRecoveryDone}/></Suspense></StaffMfaGate>;
+}
+
 export default function App(){
  const [session,setSession]=useState<any>(null),[loading,setLoading]=useState(true),[recoveryUser,setRecoveryUser]=useState<string|null>(null);
  const [linkError]=useState(()=>window.location.pathname==='/reset-password'&&hasRecoveryLinkError(window.location.search,window.location.hash));
@@ -229,12 +297,5 @@ export default function App(){
  if(loading)return <p className="p-8">Loading Admin…</p>;
  const resetPath=window.location.pathname==='/reset-password',recovery=!!session&&recoveryUser===session.user.id;
  const invalid=resetPath&&(linkError||!recovery);
- async function startVerifiedAdminSession(){
-  const result=await supabase.rpc('matmove_admin_session_touch',{
-   p_device_label:adminDeviceLabel(),
-   p_user_agent:typeof navigator!=='undefined'?navigator.userAgent:'',
-  });
-  if(result.error)throw new Error(result.error.message||'Admin session could not be registered. Access remains blocked.');
- }
- return <BrowserRouter>{invalid?<LoginPage recoveryError="This password reset link is expired, incomplete or already used. Request a new link below."/>:session?<StaffMfaGate key={session.user.id} userId={session.user.id} onVerified={startVerifiedAdminSession}><AdminStepUpProvider><AdminSessionGuard><Console key={session.user.id} session={session} recovery={recovery} onRecoveryDone={recovered}/></AdminSessionGuard></AdminStepUpProvider></StaffMfaGate>:<LoginPage/>}</BrowserRouter>;
+ return <BrowserRouter>{invalid?<LoginPage recoveryError="This password reset link is expired, incomplete or already used. Request a new link below."/>:session?<AuthenticatedWorkspace session={session} recovery={recovery} onRecoveryDone={recovered}/>:<LoginPage/>}</BrowserRouter>;
 }

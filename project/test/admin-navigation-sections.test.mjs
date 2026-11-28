@@ -58,3 +58,24 @@ test('Admin account identity and sign-out live together inside the collapsible s
   assert.match(sidebar.slice(accountPanelStart, sidebarFooter), /handleSignOut/);
   assert.doesNotMatch(header, /access\.full_name|access\.email|aria-label="Sign out"|handleSignOut/);
 });
+
+test('Admin live activity subscribes only to assigned operational tables and cleans up its channel', () => {
+  for (const gate of [
+    "listen(liveCanDispatch || liveCanDashboard, 'bookings', 'INSERT'",
+    "listen(liveCanDispatch || liveCanDashboard, 'bookings', 'UPDATE'",
+    "listen(liveCanDispatch, 'matmove_driver_presence', 'INSERT'",
+    "listen(liveCanDispatch, 'matmove_driver_presence', 'UPDATE'",
+    "listen(liveCanCustomers || liveCanDashboard, 'profiles', 'INSERT'",
+    "listen(liveCanKyc, 'kyc_submissions', 'INSERT'",
+    "listen(liveCanKyc, 'kyc_submissions', 'UPDATE'",
+    "if (liveCanFinancials || liveCanTransactions)",
+    "if (liveCanFinancials || liveCanTransactions || liveCanPayouts)",
+    "listen(liveCanSupport, 'matmove_support_conversations'",
+    "listen(liveCanSupport, 'matmove_support_conversations', 'UPDATE'",
+    "listen(liveCanSupport, 'matmove_support_messages'",
+  ]) assert.ok(layout.includes(gate), 'missing permission-gated feed: ' + gate);
+  assert.match(layout, /void supabase\.removeChannel\(channel\)/);
+  assert.match(layout, /aria-label="Live activity notifications"/);
+  assert.match(layout, /aria-live="polite"/);
+  assert.match(layout, /Realtime connected/);
+});
