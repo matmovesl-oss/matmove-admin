@@ -265,13 +265,6 @@ function AuthenticatedWorkspace({session,recovery,onRecoveryDone}:{session:any;r
   return()=>{live=false;};
  },[session.user.id,retry]);
  useEffect(()=>{if(workspace!=='admin')return;let live=true;void (async()=>{const result=await supabase.rpc('matmove_admin_session_touch',{p_device_label:adminDeviceLabel(),p_user_agent:typeof navigator!=='undefined'?navigator.userAgent:''});if(!live)return;if(result.error){setMessage(result.error.message||'Admin session could not be registered. Access remains blocked.');setWorkspace('denied');return;}setAdminSessionReady(true);})();return()=>{live=false;};},[workspace,session.user.id]);
- async function startAdminSession(){
-  const result=await supabase.rpc('matmove_admin_session_touch',{
-   p_device_label:adminDeviceLabel(),
-   p_user_agent:typeof navigator!=='undefined'?navigator.userAgent:'',
-  });
-  if(result.error)throw new Error(result.error.message||'Admin session could not be registered. Access remains blocked.');
- }
  async function startFleetSession(){
   const membership=await supabase.rpc('matmove_fleet_manager_me');
   if(membership.error)throw new Error('Fleet Manager membership could not be checked.');
