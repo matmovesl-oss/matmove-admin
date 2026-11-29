@@ -174,8 +174,53 @@ export default function AdminSecurityPage() {
           <p className="mt-4 text-sm text-slate-700">{totpReady ? 'Your authenticator verification is active and required for Admin access.' : 'Your account still needs its required Admin verification setup before the workspace can open.'}</p>
         </section>
 
-        
+        <section className="rounded-2xl border bg-white p-5">
+          <div className="flex items-center gap-3">
+            <span className="rounded-xl bg-indigo-50 p-3 text-indigo-700"><Fingerprint size={22}/></span>
+            <div><h2 className="font-bold">Biometric passkeys</h2><p className="text-xs text-slate-500">Face ID, fingerprint, device PIN or a security key</p></div>
+          </div>
+          <p className="mt-4 text-sm text-slate-700">{passkeyUnavailable ? 'Passkeys need to be enabled in Supabase Auth before enrollment.' : passkeys.length + ' passkey' + (passkeys.length === 1 ? '' : 's') + ' registered to this signed-in account.'}</p>
+          <button type="button" disabled={busy} onClick={() => void addPasskey()} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><KeyRound size={16}/>{busy ? 'Working…' : 'Register this device'}</button>
+        </section>
       </div>
+
+      <section className="mt-5 rounded-2xl border bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-bold">Backup authenticator</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Register a second authenticator on a separate trusted phone or device. If your primary device is lost, this verified backup can provide the same six-digit second step.</p>
+          </div>
+          <span className={backupTotpReady ? "rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800" : "rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800"}>
+            {backupTotpReady ? 'Backup verified' : 'No backup registered'}
+          </span>
+        </div>
+        {!backupTotpReady && !backupQrCode && (
+          <button type="button" disabled={busy} onClick={() => void addBackupAuthenticator()} className="mt-4 min-h-11 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            {busy ? 'Preparing backup…' : 'Add backup authenticator'}
+          </button>
+        )}
+        {backupQrCode && (
+          <div className="mt-4 grid gap-4 md:grid-cols-[220px_1fr]">
+            <div className="flex items-center justify-center rounded-xl border bg-slate-50 p-3">
+              <img src={backupQrCode} alt="MatMove backup authenticator QR code" className="h-48 w-48 bg-white object-contain"/>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-800">Set this up on a separate trusted device</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">Do not store the primary and backup authenticators only on the same phone. Keep this setup key private and never send it to MatMove support.</p>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Manual backup setup key</p>
+              <code className="mt-1 block break-all rounded-lg bg-slate-50 p-3 text-sm font-bold text-slate-900">{backupSecret}</code>
+              {!backupChallengeId && <button type="button" disabled={busy} onClick={() => void prepareBackupChallenge()} className="mt-4 min-h-10 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-50">{busy ? 'Preparing challenge…' : 'Prepare verification challenge'}</button>}
+              <form onSubmit={verifyBackupAuthenticator} className="mt-4 space-y-3">
+                <label className="block text-sm font-semibold text-slate-700">
+                  Six-digit backup authenticator code
+                  <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={backupCode} onChange={event => setBackupCode(event.target.value.replace(/\D/g, '').slice(0, 6))} className="mt-2 min-h-12 w-full rounded-xl border px-4 text-center text-2xl tracking-[0.35em]" placeholder="000000"/>
+                </label>
+                <button type="submit" disabled={busy || backupCode.length !== 6 || !backupChallengeId} className="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Verifying backup…' : 'Verify backup authenticator'}</button>
+              </form>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="mt-5 rounded-2xl border bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
