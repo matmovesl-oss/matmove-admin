@@ -174,14 +174,7 @@ export default function AdminSecurityPage() {
           <p className="mt-4 text-sm text-slate-700">{totpReady ? 'Your authenticator verification is active and required for Admin access.' : 'Your account still needs its required Admin verification setup before the workspace can open.'}</p>
         </section>
 
-        <section className="rounded-2xl border bg-white p-5">
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-indigo-50 p-3 text-indigo-700"><Fingerprint size={22}/></span>
-            <div><h2 className="font-bold">Biometric passkeys</h2><p className="text-xs text-slate-500">Face ID, fingerprint, device PIN or a security key</p></div>
-          </div>
-          <p className="mt-4 text-sm text-slate-700">{passkeyUnavailable ? 'Passkeys need to be enabled in Supabase Auth before enrollment.' : passkeys.length + ' passkey' + (passkeys.length === 1 ? '' : 's') + ' registered to this signed-in account.'}</p>
-          <button type="button" disabled={busy} onClick={() => void addPasskey()} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><KeyRound size={16}/>{busy ? 'Working…' : 'Register this device'}</button>
-        </section>
+
       </div>
 
       <section className="mt-5 rounded-2xl border bg-white p-5">
@@ -241,7 +234,7 @@ export default function AdminSecurityPage() {
           ) : (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm font-bold text-red-900">Sign out every MatMove Admin device?</p>
-              <p className="mt-1 text-xs leading-5 text-red-800">All Admin sessions for this account, including this one, will be revoked. You will need to sign in again with your password or passkey and authenticator.</p>
+              <p className="mt-1 text-xs leading-5 text-red-800">All Admin sessions for this account, including this one, will be revoked. You will need to sign in again with your password and authenticator.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" disabled={busy} onClick={() => void revokeAllDevices()} className="min-h-10 rounded-lg bg-red-700 px-4 text-sm font-bold text-white">{busy ? 'Revoking sessions…' : 'Confirm sign out all devices'}</button>
                 <button type="button" disabled={busy} onClick={() => setConfirmRevoke(false)} className="min-h-10 rounded-lg border bg-white px-4 text-sm font-semibold">Cancel</button>
