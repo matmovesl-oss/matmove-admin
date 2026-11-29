@@ -53,12 +53,12 @@ function AdminSyncScreen({label='Preparing your secure workspace…'}:{label?:st
    <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-sky-200/60 blur-3xl"/>
    <section className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-white/90 bg-white/70 p-8 text-center shadow-[0_24px_80px_rgba(12,47,71,.13)] backdrop-blur-2xl sm:p-10">
     <div className="mx-auto grid h-16 w-16 place-items-center rounded-[1.35rem] border border-white bg-gradient-to-br from-emerald-50 to-sky-100 shadow-[0_10px_28px_rgba(12,75,91,.12)]">
-     <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-700/20 border-t-emerald-700 border-r-sky-600"/>
+     <span className="h-8 w-8 motion-safe:animate-spin rounded-full border-[3px] border-emerald-700/20 border-t-emerald-700 border-r-sky-600"/>
     </div>
     <p className="mt-6 text-[10px] font-black uppercase tracking-[.22em] text-emerald-800">MatMove · Operations</p>
     <h1 className="mt-2 text-2xl font-black tracking-tight text-[#132f48]">Syncing your workspace</h1>
     <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-slate-600">{label}</p>
-    <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-1/3 animate-pulse rounded-full bg-gradient-to-r from-emerald-600 to-sky-500"/></div>
+    <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-1/3 motion-safe:animate-pulse rounded-full bg-gradient-to-r from-emerald-600 to-sky-500"/></div>
     <p className="mt-4 text-[10px] font-semibold tracking-wide text-slate-400">SECURE · VERIFIED · READY</p>
    </section>
   </main>
