@@ -46,6 +46,25 @@ import AdminLayout from './components/AdminLayout';
 import StaffMfaGate from './components/StaffMfaGate';
 import AdminStepUpProvider from './components/AdminStepUpProvider';
 
+function AdminSyncScreen({label='Preparing your secure workspace…'}:{label?:string}) {
+ return (
+  <main role="status" aria-live="polite" aria-label="Syncing MatMove Admin" className="relative grid min-h-screen place-items-center overflow-hidden bg-[linear-gradient(145deg,#f4fafb_0%,#edf6fb_55%,#f8fbfd_100%)] px-5 py-10">
+   <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-28 h-80 w-80 rounded-full bg-emerald-200/60 blur-3xl"/>
+   <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-sky-200/60 blur-3xl"/>
+   <section className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-white/90 bg-white/70 p-8 text-center shadow-[0_24px_80px_rgba(12,47,71,.13)] backdrop-blur-2xl sm:p-10">
+    <div className="mx-auto grid h-16 w-16 place-items-center rounded-[1.35rem] border border-white bg-gradient-to-br from-emerald-50 to-sky-100 shadow-[0_10px_28px_rgba(12,75,91,.12)]">
+     <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-700/20 border-t-emerald-700 border-r-sky-600"/>
+    </div>
+    <p className="mt-6 text-[10px] font-black uppercase tracking-[.22em] text-emerald-800">MatMove · Operations</p>
+    <h1 className="mt-2 text-2xl font-black tracking-tight text-[#132f48]">Syncing your workspace</h1>
+    <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-slate-600">{label}</p>
+    <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-1/3 animate-pulse rounded-full bg-gradient-to-r from-emerald-600 to-sky-500"/></div>
+    <p className="mt-4 text-[10px] font-semibold tracking-wide text-slate-400">SECURE · VERIFIED · READY</p>
+   </section>
+  </main>
+ );
+}
+
 function Denied({message='Access denied. This section has not been assigned to your staff account.',retry}:{message?:string;retry?:()=>void}){return <AdminLayout title="Access denied"><p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700">{message}</p>{retry&&<button type="button" onClick={retry} className="mt-4 rounded-xl border bg-white px-5 py-3 font-bold">Retry permission check</button>}</AdminLayout>;}
 function Gate({access,section,children}:{access:AdminAccess;section:string;children:React.ReactNode}){return canAccess(access,section)?<>{children}</>:<Denied/>;}
 function GameGate({access}:{access:AdminAccess}){const loc=useLocation();const tab=new URLSearchParams(loc.search).get('tab');if(!tab){const first=['overview','players','entries','winnings','settings','recovery'].find(t=>canAccess(access,`games.${t}`));return first?<Navigate to={`/games?tab=${first}`} replace/>:<Denied/>;}if(!['overview','players','entries','winnings','settings','recovery'].includes(tab))return <Denied/>;return <Gate access={access} section={`games.${tab}`}><GamesPage/></Gate>;}
@@ -81,8 +100,8 @@ function Console({session,recovery,onRecoveryDone}:{session:any;recovery:boolean
  },[session.user.id,session.access_token,reload]);
  async function finished(){const row=await loadAdminSession(supabase,session);if(!row?.is_active)throw new Error('Your current staff access could not be confirmed. Contact the owner.');setAccess(row);onRecoveryDone();window.history.replaceState(null,'','/');window.location.assign('/');}
 
- if(loading)return <p className="p-8">Checking staff assignments…</p>;
- return <AdminAccessContext.Provider value={access}>{error&&access?.is_active&&<div role="status" className="fixed bottom-4 left-1/2 z-[100] w-[min(92vw,620px)] -translate-x-1/2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 shadow-lg">{error}</div>}{!access?.is_active?<Denied message={error||'Access denied. An active Admin staff assignment is required.'} retry={()=>setReload(n=>n+1)}/>:<Suspense fallback={<div role="status" aria-live="polite" className="mx-auto max-w-4xl p-8 text-sm font-semibold text-slate-600">Loading your MatMove Admin section…</div>}>{recovery||access.requires_password_setup||loc.pathname==='/accept-invite'?<StaffPasswordPage key={session.user.id} userId={session.user.id} mode={recovery?'recovery':'invite'} onComplete={finished}/>:<Routes>
+ if(loading)return <AdminSyncScreen label="Verifying your Admin session and staff permissions…"/>;
+ return <AdminAccessContext.Provider value={access}>{error&&access?.is_active&&<div role="status" className="fixed bottom-4 left-1/2 z-[100] w-[min(92vw,620px)] -translate-x-1/2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 shadow-lg">{error}</div>}{!access?.is_active?<Denied message={error||'Access denied. An active Admin staff assignment is required.'} retry={()=>setReload(n=>n+1)}/>:<Suspense fallback={<AdminSyncScreen label="Preparing the selected Admin section…"/>}>{recovery||access.requires_password_setup||loc.pathname==='/accept-invite'?<StaffPasswordPage key={session.user.id} userId={session.user.id} mode={recovery?'recovery':'invite'} onComplete={finished}/>:<Routes>
  <Route path="/" element={<Navigate to={homeFor(access)} replace/>}/>
  <Route path="/support" element={<Gate access={access} section="support"><CustomerSupportPage/></Gate>}/>
  <Route path="/notifications" element={<Gate access={access} section="notifications"><NotificationsPage/></Gate>}/>
@@ -272,7 +291,7 @@ function AuthenticatedWorkspace({session,recovery,onRecoveryDone}:{session:any;r
 
  if(workspace==='admin')return <StaffMfaGate key={session.user.id} userId={session.user.id} workspace="admin" onVerified={startAdminSession}><AdminStepUpProvider><AdminSessionGuard><Console key={session.user.id} session={session} recovery={recovery} onRecoveryDone={onRecoveryDone}/></AdminSessionGuard></AdminStepUpProvider></StaffMfaGate>;
 
- return <StaffMfaGate key={session.user.id} userId={session.user.id} workspace="fleet" onVerified={startFleetSession}><Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">Loading Fleet Manager workspace…</div>}><FleetManagerConsole recovery={recovery} onRecoveryDone={onRecoveryDone}/></Suspense></StaffMfaGate>;
+ return <StaffMfaGate key={session.user.id} userId={session.user.id} workspace="fleet" onVerified={startFleetSession}><Suspense fallback={<AdminSyncScreen label="Preparing your Fleet Manager workspace…"/>}><FleetManagerConsole recovery={recovery} onRecoveryDone={onRecoveryDone}/></Suspense></StaffMfaGate>;
 }
 
 export default function App(){
@@ -294,7 +313,7 @@ export default function App(){
   return()=>{live=false;subscription.unsubscribe();};
  },[linkError]);
  function recovered(){try{sessionStorage.removeItem(recoveryKey);}catch{/* Optional storage. */}setRecoveryUser(null);}
- if(loading)return <p className="p-8">Loading Admin…</p>;
+ if(loading)return <AdminSyncScreen label="Checking your secure sign-in…"/>;
  const resetPath=window.location.pathname==='/reset-password',recovery=!!session&&recoveryUser===session.user.id;
  const invalid=resetPath&&(linkError||!recovery);
  return <BrowserRouter>{invalid?<LoginPage recoveryError="This password reset link is expired, incomplete or already used. Request a new link below."/>:session?<AuthenticatedWorkspace session={session} recovery={recovery} onRecoveryDone={recovered}/>:<LoginPage/>}</BrowserRouter>;
