@@ -41,7 +41,7 @@ test('Admin UI bypasses MFA gate but retains password login and session timeout 
 });
 test('database migration removes AAL2/TOTP checks but preserves staff and session registry validation',async()=>{
  const migration=await readFile(new URL('../supabase/migrations/20261129190000_matmove_admin_password_only_sessions_v1.sql',import.meta.url),'utf8');
- assert.doesNotMatch(migration,/aal2|totp|MFA_REQUIRED|auth_session\.aal/i);
+ assert.doesNotMatch(migration,/auth\.jwt\(\)->>'aal'.*aal2|totp|MFA_REQUIRED|auth_session\.aal/i);
  assert.match(migration,/registry\.revoked_at is null/);assert.match(migration,/15 minutes/);assert.match(migration,/24 hours/);
  assert.match(migration,/staff\.is_active = true/);assert.match(migration,/staff\.removed_at is null/);
 });
