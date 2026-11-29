@@ -129,7 +129,7 @@ end;
 $function$;
 
 -- This is called only by Vercel's service-role API after Supabase Auth has
--- validated the bearer token and the API has checked its signed AAL2/TOTP claims.
+-- validated the bearer token and the API has checked its signed authenticated-session claims.
 create or replace function public.matmove_admin_server_session_valid(
   p_user_id uuid,
   p_session_id uuid
