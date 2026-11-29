@@ -179,3 +179,19 @@ test('Admin supports a separate backup TOTP authenticator and lets staff choose 
   assert.match(security,/prepareBackupChallenge/);
   assert.match(security,/Prepare verification challenge/);
 });
+
+
+test('Admin security settings support per-account passkey registration, rename, listing and removal without weakening TOTP enforcement',async()=>{
+  const security=await readFile(new URL('../src/pages/AdminSecurityPage.tsx',import.meta.url),'utf8');
+  const login=await readFile(new URL('../src/pages/LoginPage.tsx',import.meta.url),'utf8');
+  assert.match(security,/supabase\.auth\.registerPasskey\(\)/);
+  assert.match(security,/supabase\.auth\.passkey\.list\(\)/);
+  assert.match(security,/supabase\.auth\.passkey\.update\(\{ passkeyId: id, friendlyName \}\)/);
+  assert.match(security,/supabase\.auth\.passkey\.delete\(\{ passkeyId: id \}\)/);
+  assert.match(security,/editingPasskeyId/);
+  assert.match(security,/friendlyName/);
+  assert.match(security,/matmove_admin_list_sessions/);
+  assert.match(security,/matmove_admin_revoke_sessions/);
+  assert.match(login,/signInWithPasskey\(\)/);
+  assert.match(login,/existing Admin verification step still applies/);
+});
