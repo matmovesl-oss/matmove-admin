@@ -184,9 +184,11 @@ test('Admin supports a separate backup TOTP authenticator and lets staff choose 
 test('Admin login and security settings do not expose passkey authentication or management',async()=>{
   const security=await readFile(new URL('../src/pages/AdminSecurityPage.tsx',import.meta.url),'utf8');
   const login=await readFile(new URL('../src/pages/LoginPage.tsx',import.meta.url),'utf8');
+  const client=await readFile(new URL('../src/lib/supabase.ts',import.meta.url),'utf8');
   assert.doesNotMatch(security,/registerPasskey|signInWithPasskey|passkey\.list|passkey\.update|passkey\.delete|Registered passkeys|Biometric passkeys/);
   assert.doesNotMatch(login,/registerPasskey|signInWithPasskey|Sign in with passkey|Fingerprint/);
   assert.match(login,/signInWithPassword/);
+  assert.doesNotMatch(client,/experimental\\s*:\\s*\\{[^}]*passkey/i);
   assert.match(security,/matmove_admin_list_sessions/);
   assert.match(security,/matmove_admin_revoke_sessions/);
 });
