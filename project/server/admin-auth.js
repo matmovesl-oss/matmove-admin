@@ -21,20 +21,9 @@ export async function requireAdmin(req,keys,{client,env=process.env,maxTotpAgeSe
  const auth=await client.auth.getUser(token);
  if(auth.error||!auth.data?.user)throw failure(401,'Session expired. Sign in again.');
 
- // getUser() asks Supabase Auth to validate the bearer token. Only then do we
- // inspect its signed claims for the required TOTP-authenticated AAL2 session.
+ // getUser() validates the Supabase bearer token. Admin uses email/password only.
  const claims=readVerifiedClaims(token);
- const totpMethod=Array.isArray(claims.amr)?claims.amr.find(method=>method?.method==='totp'):null;
- if(claims.sub!==auth.data.user.id||claims.aal!=='aal2'||!totpMethod){
-  throw failure(401,'Complete password and authenticator verification to access MatMove Admin.');
- }
- if(maxTotpAgeSeconds!==undefined){
-  const timestamp=Number(totpMethod.timestamp);
-  const now=Math.floor(Date.now()/1000);
-  if(!Number.isFinite(timestamp)||timestamp<=0||timestamp>now+60||now-timestamp>maxTotpAgeSeconds){
-   throw failure(401,'STEP_UP_REQUIRED: Verify your MatMove Admin authenticator again before this sensitive action.');
-  }
- }
+ if(claims.sub!==auth.data.user.id)throw failure(401,'Admin sign-in token does not match the authenticated account.');
  const sessionId=claims.session_id;
  if(typeof sessionId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)){
   throw failure(401,'Your Admin sign-in has no valid session identifier. Sign in again.');
