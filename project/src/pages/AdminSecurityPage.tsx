@@ -179,37 +179,6 @@ export default function AdminSecurityPage() {
 
       <section className="mt-5 rounded-2xl border bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-bold">Registered passkeys</h2><p className="mt-1 text-xs text-slate-500">Each passkey belongs only to this MatMove account. Give each device a name and remove keys from devices you no longer trust.</p></div>
-          <button type="button" disabled={loading || busy} onClick={() => void refresh()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-semibold"><RefreshCw size={15}/>Refresh</button>
-        </div>
-        <div className="mt-3 divide-y">
-          {passkeys.map(passkey => (
-            <div key={passkey.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="flex min-w-0 items-start gap-3"><Fingerprint size={19} className="mt-1 shrink-0 text-indigo-700"/><div className="min-w-0">
-                {editingPasskeyId === passkey.id ? (
-                  <form className="flex flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); void renamePasskey(passkey.id); }}>
-                    <input aria-label="Passkey device name" maxLength={120} autoFocus value={passkeyNameDraft} onChange={event => setPasskeyNameDraft(event.target.value)} className="min-h-10 w-56 max-w-full rounded-lg border border-slate-300 px-3 text-sm" placeholder="e.g. Main iPhone"/>
-                    <button type="submit" disabled={busy || !passkeyNameDraft.trim()} className="min-h-10 rounded-lg bg-indigo-700 px-3 text-xs font-bold text-white disabled:opacity-50">Save name</button>
-                    <button type="button" disabled={busy} onClick={() => { setEditingPasskeyId(''); setPasskeyNameDraft(''); }} className="min-h-10 rounded-lg border px-3 text-xs font-semibold">Cancel</button>
-                  </form>
-                ) : (
-                  <p className="break-words text-sm font-semibold">{passkey.friendly_name || 'Device passkey'}</p>
-                )}
-                <p className="mt-1 text-xs text-slate-500">Added {dateLabel(passkey.created_at)} · Last used {dateLabel(passkey.last_used_at)}</p>
-              </div></div>
-              {editingPasskeyId !== passkey.id && <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy} onClick={() => { setEditingPasskeyId(passkey.id); setPasskeyNameDraft(passkey.friendly_name || ''); }} className="min-h-10 rounded-lg border px-3 text-xs font-bold text-slate-700 disabled:opacity-50">Rename</button>
-                <button type="button" disabled={busy} onClick={() => void removePasskey(passkey.id)} className="min-h-10 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-50">Remove passkey</button>
-              </div>}
-            </div>
-          ))}
-          {!loading && !passkeys.length && <p className="py-3 text-sm text-slate-500">No passkeys registered on this account.</p>}
-        </div>
-        <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Passkeys are tied to this signed-in MatMove account. Your device keeps the private key; MatMove stores only the public credential. Until the Admin authorization policy is upgraded and verified for passkey assurance, the existing authenticator verification remains required.</p>
-      </section>
-
-      <section className="mt-5 rounded-2xl border bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-bold">Active Admin devices</h2><p className="mt-1 text-xs text-slate-500">Each session expires after 15 minutes of inactivity or 24 hours maximum.</p></div>
           <button type="button" disabled={loading || busy} onClick={() => void refresh()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-semibold"><RefreshCw size={15}/>Refresh devices</button>
         </div>
