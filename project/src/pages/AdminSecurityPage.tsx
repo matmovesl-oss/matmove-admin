@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Fingerprint, KeyRound, Laptop, RefreshCw, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Laptop, RefreshCw, ShieldCheck, ShieldOff } from 'lucide-react';
 import AdminLayout from '@/components/AdminLayout';
 import { supabase } from '@/lib/supabase';
 
@@ -11,12 +11,6 @@ type SessionRow = {
   lastActivityAt: string;
   isCurrent: boolean;
 };
-type PasskeyRow = {
-  id: string;
-  friendly_name?: string | null;
-  created_at?: string | null;
-  last_used_at?: string | null;
-};
 type TotpFactor = { id: string; status: string; friendly_name?: string | null };
 function dateLabel(value?: string | null) {
   if (!value) return 'Not available';
@@ -26,7 +20,6 @@ function dateLabel(value?: string | null) {
 
 export default function AdminSecurityPage() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
-  const [passkeys, setPasskeys] = useState<PasskeyRow[]>([]);
   const [totpReady, setTotpReady] = useState(false);
   const [backupTotpReady, setBackupTotpReady] = useState(false);
   const [backupFactorId, setBackupFactorId] = useState('');
@@ -39,29 +32,18 @@ export default function AdminSecurityPage() {
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [passkeyUnavailable, setPasskeyUnavailable] = useState(false);
-  const [editingPasskeyId, setEditingPasskeyId] = useState('');
-  const [passkeyNameDraft, setPasskeyNameDraft] = useState('');
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [sessionResult, passkeyResult, factorResult] = await Promise.all([
+    const [sessionResult, factorResult] = await Promise.all([
       supabase.rpc('matmove_admin_list_sessions', { p_user_id: null }),
-      supabase.auth.passkey.list(),
       supabase.auth.mfa.listFactors(),
     ]);
     if (sessionResult.error) {
       setError(sessionResult.error.message || 'Your device sessions could not be loaded.');
     } else {
       setSessions(Array.isArray(sessionResult.data?.sessions) ? sessionResult.data.sessions : []);
-    }
-    if (passkeyResult.error) {
-      setPasskeyUnavailable(/passkey_disabled/i.test(passkeyResult.error.message || ''));
-      setPasskeys([]);
-    } else {
-      setPasskeyUnavailable(false);
-      setPasskeys(Array.isArray(passkeyResult.data) ? passkeyResult.data : []);
     }
     if (!factorResult.error) {
       const totp = (factorResult.data?.totp || []) as unknown as TotpFactor[];
@@ -74,53 +56,6 @@ export default function AdminSecurityPage() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
-
-  async function addPasskey() {
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const result = await supabase.auth.registerPasskey();
-      if (result.error) throw result.error;
-      setNotice('This device passkey has been registered. Use its fingerprint, Face ID, device PIN or security key when signing in.');
-      await refresh();
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'Passkey registration could not be completed.';
-      setPasskeyUnavailable(/passkey_disabled/i.test(message));
-      setError(/passkey_disabled/i.test(message)
-        ? 'Passkeys are not enabled in the MatMove Supabase Auth settings yet. Password and authenticator sign-in remain available.'
-        : message);
-    } finally { setBusy(false); }
-  }
-
-  async function renamePasskey(id: string) {
-    const friendlyName = passkeyNameDraft.trim();
-    if (!id || !friendlyName || friendlyName.length > 120) {
-      setError('Enter a device name between 1 and 120 characters.');
-      return;
-    }
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const result = await supabase.auth.passkey.update({ passkeyId: id, friendlyName });
-      if (result.error) throw result.error;
-      setEditingPasskeyId('');
-      setPasskeyNameDraft('');
-      setNotice('Your passkey device name has been updated.');
-      await refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'This passkey name could not be updated.');
-    } finally { setBusy(false); }
-  }
-
-  async function removePasskey(id: string) {
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const result = await supabase.auth.passkey.delete({ passkeyId: id });
-      if (result.error) throw result.error;
-      setNotice('The selected device passkey has been removed.');
-      await refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'This passkey could not be removed.');
-    } finally { setBusy(false); }
-  }
 
   async function addBackupAuthenticator() {
     setBusy(true); setError(''); setNotice('');
@@ -226,7 +161,7 @@ export default function AdminSecurityPage() {
   }
 
   return (
-    <AdminLayout title="Security & Devices" subtitle="Manage the passkeys and security verification tied to your own MatMove account">
+    <AdminLayout title="Security & Devices" subtitle="Manage your Admin authentication and trusted sessions">
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
 
@@ -234,19 +169,12 @@ export default function AdminSecurityPage() {
         <section className="rounded-2xl border bg-white p-5">
           <div className="flex items-center gap-3">
             <span className="rounded-xl bg-emerald-50 p-3 text-emerald-700"><ShieldCheck size={22}/></span>
-            <div><h2 className="font-bold">Two-step authentication</h2><p className="text-xs text-slate-500">Password or passkey sign-in, followed by the existing Admin verification step</p></div>
+            <div><h2 className="font-bold">Two-step authentication</h2><p className="text-xs text-slate-500">Email and password, followed by authenticator verification</p></div>
           </div>
-          <p className="mt-4 text-sm text-slate-700">{totpReady ? 'Your existing authenticator verification is active. Passkeys are an additional passwordless sign-in method; they do not yet replace the required second verification step.' : 'Your account still needs its required Admin verification setup before the workspace can open.'}</p>
+          <p className="mt-4 text-sm text-slate-700">{totpReady ? 'Your authenticator verification is active and required for Admin access.' : 'Your account still needs its required Admin verification setup before the workspace can open.'}</p>
         </section>
 
-        <section className="rounded-2xl border bg-white p-5">
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-indigo-50 p-3 text-indigo-700"><Fingerprint size={22}/></span>
-            <div><h2 className="font-bold">Biometric passkeys</h2><p className="text-xs text-slate-500">Face ID, fingerprint, device PIN or a security key</p></div>
-          </div>
-          <p className="mt-4 text-sm text-slate-700">{passkeyUnavailable ? 'Passkeys need to be enabled in Supabase Auth before enrollment.' : passkeys.length + ' passkey' + (passkeys.length === 1 ? '' : 's') + ' registered to this signed-in account.'}</p>
-          <button type="button" disabled={busy} onClick={() => void addPasskey()} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><KeyRound size={16}/>{busy ? 'Working…' : 'Register this device'}</button>
-        </section>
+
       </div>
 
       <section className="mt-5 rounded-2xl border bg-white p-5">
@@ -289,37 +217,6 @@ export default function AdminSecurityPage() {
 
       <section className="mt-5 rounded-2xl border bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-bold">Registered passkeys</h2><p className="mt-1 text-xs text-slate-500">Each passkey belongs only to this MatMove account. Give each device a name and remove keys from devices you no longer trust.</p></div>
-          <button type="button" disabled={loading || busy} onClick={() => void refresh()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-semibold"><RefreshCw size={15}/>Refresh</button>
-        </div>
-        <div className="mt-3 divide-y">
-          {passkeys.map(passkey => (
-            <div key={passkey.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="flex min-w-0 items-start gap-3"><Fingerprint size={19} className="mt-1 shrink-0 text-indigo-700"/><div className="min-w-0">
-                {editingPasskeyId === passkey.id ? (
-                  <form className="flex flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); void renamePasskey(passkey.id); }}>
-                    <input aria-label="Passkey device name" maxLength={120} autoFocus value={passkeyNameDraft} onChange={event => setPasskeyNameDraft(event.target.value)} className="min-h-10 w-56 max-w-full rounded-lg border border-slate-300 px-3 text-sm" placeholder="e.g. Main iPhone"/>
-                    <button type="submit" disabled={busy || !passkeyNameDraft.trim()} className="min-h-10 rounded-lg bg-indigo-700 px-3 text-xs font-bold text-white disabled:opacity-50">Save name</button>
-                    <button type="button" disabled={busy} onClick={() => { setEditingPasskeyId(''); setPasskeyNameDraft(''); }} className="min-h-10 rounded-lg border px-3 text-xs font-semibold">Cancel</button>
-                  </form>
-                ) : (
-                  <p className="break-words text-sm font-semibold">{passkey.friendly_name || 'Device passkey'}</p>
-                )}
-                <p className="mt-1 text-xs text-slate-500">Added {dateLabel(passkey.created_at)} · Last used {dateLabel(passkey.last_used_at)}</p>
-              </div></div>
-              {editingPasskeyId !== passkey.id && <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy} onClick={() => { setEditingPasskeyId(passkey.id); setPasskeyNameDraft(passkey.friendly_name || ''); }} className="min-h-10 rounded-lg border px-3 text-xs font-bold text-slate-700 disabled:opacity-50">Rename</button>
-                <button type="button" disabled={busy} onClick={() => void removePasskey(passkey.id)} className="min-h-10 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-50">Remove passkey</button>
-              </div>}
-            </div>
-          ))}
-          {!loading && !passkeys.length && <p className="py-3 text-sm text-slate-500">No passkeys registered on this account.</p>}
-        </div>
-        <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Passkeys are tied to this signed-in MatMove account. Your device keeps the private key; MatMove stores only the public credential. Until the Admin authorization policy is upgraded and verified for passkey assurance, the existing authenticator verification remains required.</p>
-      </section>
-
-      <section className="mt-5 rounded-2xl border bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-bold">Active Admin devices</h2><p className="mt-1 text-xs text-slate-500">Each session expires after 15 minutes of inactivity or 24 hours maximum.</p></div>
           <button type="button" disabled={loading || busy} onClick={() => void refresh()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-semibold"><RefreshCw size={15}/>Refresh devices</button>
         </div>
@@ -337,7 +234,7 @@ export default function AdminSecurityPage() {
           ) : (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm font-bold text-red-900">Sign out every MatMove Admin device?</p>
-              <p className="mt-1 text-xs leading-5 text-red-800">All Admin sessions for this account, including this one, will be revoked. You will need to sign in again with your password or passkey and authenticator.</p>
+              <p className="mt-1 text-xs leading-5 text-red-800">All Admin sessions for this account, including this one, will be revoked. You will need to sign in again with your password and authenticator.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" disabled={busy} onClick={() => void revokeAllDevices()} className="min-h-10 rounded-lg bg-red-700 px-4 text-sm font-bold text-white">{busy ? 'Revoking sessions…' : 'Confirm sign out all devices'}</button>
                 <button type="button" disabled={busy} onClick={() => setConfirmRevoke(false)} className="min-h-10 rounded-lg border bg-white px-4 text-sm font-semibold">Cancel</button>

@@ -181,17 +181,12 @@ test('Admin supports a separate backup TOTP authenticator and lets staff choose 
 });
 
 
-test('Admin security settings support per-account passkey registration, rename, listing and removal without weakening TOTP enforcement',async()=>{
+test('Admin login and security settings do not expose passkey authentication or management',async()=>{
   const security=await readFile(new URL('../src/pages/AdminSecurityPage.tsx',import.meta.url),'utf8');
   const login=await readFile(new URL('../src/pages/LoginPage.tsx',import.meta.url),'utf8');
-  assert.match(security,/supabase\.auth\.registerPasskey\(\)/);
-  assert.match(security,/supabase\.auth\.passkey\.list\(\)/);
-  assert.match(security,/supabase\.auth\.passkey\.update\(\{ passkeyId: id, friendlyName \}\)/);
-  assert.match(security,/supabase\.auth\.passkey\.delete\(\{ passkeyId: id \}\)/);
-  assert.match(security,/editingPasskeyId/);
-  assert.match(security,/friendlyName/);
+  assert.doesNotMatch(security,/registerPasskey|signInWithPasskey|passkey\.list|passkey\.update|passkey\.delete|Registered passkeys|Biometric passkeys/);
+  assert.doesNotMatch(login,/registerPasskey|signInWithPasskey|Sign in with passkey|Fingerprint/);
+  assert.match(login,/signInWithPassword/);
   assert.match(security,/matmove_admin_list_sessions/);
   assert.match(security,/matmove_admin_revoke_sessions/);
-  assert.match(login,/signInWithPasskey\(\)/);
-  assert.match(login,/existing Admin verification step still applies/);
 });
