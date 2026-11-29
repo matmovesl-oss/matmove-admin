@@ -172,9 +172,6 @@ begin
   if not public.matmove_admin_session_valid() then
     raise exception 'SESSION_INVALID: Your Admin session is expired or revoked. Sign in again.';
   end if;
-  if not public.matmove_admin_session_valid() then
-    raise exception 'SESSION_INVALID: Your Admin session is expired or revoked. Sign in again.';
-  end if;
 end;
 $function$;
 
