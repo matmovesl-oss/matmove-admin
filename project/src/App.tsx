@@ -43,6 +43,7 @@ import LoginPage from './pages/LoginPage';
 
 import {AdminAccessContext,canAccess,homeFor,sections,type AdminAccess} from './lib/adminAccess';
 import AdminLayout from './components/AdminLayout';
+import StaffMfaGate from './components/StaffMfaGate';
 
 function AdminSyncScreen({label='Preparing your secure workspace…'}:{label?:string}) {
  return (
