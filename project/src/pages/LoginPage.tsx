@@ -34,7 +34,7 @@ export default function LoginPage({recoveryError=''}:{recoveryError?:string}){
    if(mounted.current){
     const message=e instanceof Error?e.message:'Passkey sign-in failed.';
     setError(/passkey_disabled|passkey.*disabled/i.test(message)
-      ?'Biometric sign-in is not enabled for MatMove Workspace yet. Use your password and authenticator code for now.'
+      ?'Passkey sign-in is not enabled for MatMove Admin yet. Use your email, password and existing authenticator verification for now.'
       :'Passkey sign-in was not completed. Try again or use your password.');
    }
   }finally{
@@ -81,8 +81,8 @@ export default function LoginPage({recoveryError=''}:{recoveryError?:string}){
      </form>
      {mode==='login'&&<div className="mt-4">
       <div className="relative my-2 flex items-center"><span className="h-px flex-1 bg-slate-200"/><span className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">or use device authentication</span><span className="h-px flex-1 bg-slate-200"/></div>
-      <button type="button" disabled={busy} onClick={()=>void signInWithPasskey()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-bold text-emerald-900 transition hover:bg-emerald-100 disabled:opacity-60"><Fingerprint size={18}/>{busy?'Please wait…':'Use passkey (Face ID / fingerprint)'}</button>
-      <p className="mt-2 text-center text-[11px] leading-5 text-slate-500">Your device may use Face ID, fingerprint, screen lock PIN or a security key. Your authenticator code is still required after sign-in.</p>
+      <button type="button" disabled={busy} onClick={()=>void signInWithPasskey()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-bold text-emerald-900 transition hover:bg-emerald-100 disabled:opacity-60"><Fingerprint size={18}/>{busy?'Please wait…':'Sign in with passkey'}</button>
+      <p className="mt-2 text-center text-[11px] leading-5 text-slate-500">Use Face ID, Touch ID, Windows Hello, your device PIN or a security key. The existing Admin verification step still applies after sign-in.</p>
      </div>}
      <button type="button" disabled={busy} onClick={()=>changeMode(mode==='reset'?'login':'reset')} className="mt-4 min-h-11 w-full text-sm font-bold text-emerald-700 hover:text-emerald-800">{mode==='reset'?'Back to sign in':'Forgot password?'}</button>
      <p className="mt-5 border-t border-slate-100 pt-4 text-[11px] leading-5 text-slate-500">Only accounts with an active MatMove Admin or Fleet Manager assignment can access a protected workspace. Resetting a password does not change permissions or restore removed access.</p>
