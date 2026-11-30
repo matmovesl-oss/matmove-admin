@@ -267,7 +267,7 @@ export function createHandler(
         throw fail(404, 'Customer not found.');
       }
 
-      let reference = profile[documentType];
+      let reference = submissionId ? null : profile[documentType];
 
       // The review queue sends its selected submission ID. Use only documents
       // belonging to that exact submission so an older profile reference cannot
@@ -300,6 +300,28 @@ export function createHandler(
         if (exactDocumentsError) throw fail(502, 'Unable to load the selected submission document.');
         if (exactDocuments?.[0]?.storage_path) {
           reference = exactDocuments[0].storage_path;
+        } else {
+          // A profile-level reference is a valid fallback only for true legacy
+          // accounts whose uploads were never linked to any KYC submission.
+          const { data: customerSubmissions, error: customerSubmissionsError } = await client
+            .from('kyc_submissions')
+            .select('id')
+            .eq('profile_id', userId)
+            .limit(100);
+          if (customerSubmissionsError) throw fail(502, 'Unable to verify legacy KYC uploads.');
+          const customerSubmissionIds = (customerSubmissions || []).map(row => row.id);
+          if (customerSubmissionIds.length) {
+            const { data: linkedDocuments, error: linkedDocumentsError } = await client
+              .from('kyc_documents')
+              .select('id')
+              .in('submission_id', customerSubmissionIds)
+              .limit(1);
+            if (linkedDocumentsError) throw fail(502, 'Unable to verify legacy KYC uploads.');
+            if (linkedDocuments?.length) {
+              throw fail(404, 'This document is not attached to the selected KYC submission. Request a fresh upload instead of using an older ID.');
+            }
+          }
+          reference = profile[documentType];
         }
       }
 
