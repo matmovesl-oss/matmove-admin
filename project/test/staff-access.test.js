@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canAdminAccess,homeFor,validPermissions} from '../shared/admin-permissions.js';
+import {canAdminAccess,homeFor,validPermissions,PERMISSION_KEYS} from '../shared/admin-permissions.js';
 import {requireAdmin} from '../server/admin-auth.js';
 import {createHandler} from '../api/admin-staff.js';
 const id='33333333-3333-4333-8333-333333333333',ownerId='44444444-4444-4444-8444-444444444444';
@@ -77,4 +77,20 @@ test('Only the owner can revoke another active Admin member’s device sessions'
  await denied({method:'POST',headers:{},body:{action:'revokeSessions',id:ownerId}},deniedRes);
  assert.equal(deniedRes.code,403);
  assert.equal(calls.length,1);
+});
+
+
+test('account-deletion review and Payroll conversion are distinct scoped assignments', () => {
+ assert.ok(PERMISSION_KEYS.includes('account-deletions'));
+ assert.ok(PERMISSION_KEYS.includes('customers.payroll_conversion'));
+ assert.deepEqual(validPermissions(['account-deletions']),['account-deletions']);
+ assert.deepEqual(validPermissions(['customers','customers.payroll_conversion']),['customers','customers.payroll_conversion']);
+ assert.throws(()=>validPermissions(['customers.payroll_conversion']),/Customer Governance/);
+ const customerOnly={id,is_active:true,is_owner:false,permissions:['customers']};
+ const payrollAllowed={...customerOnly,permissions:['customers','customers.payroll_conversion']};
+ const deletionReviewer={...customerOnly,permissions:['account-deletions']};
+ assert.equal(canAdminAccess(customerOnly,'customers.payroll_conversion'),false);
+ assert.equal(canAdminAccess(payrollAllowed,'customers.payroll_conversion'),true);
+ assert.equal(canAdminAccess(deletionReviewer,'account-deletions'),true);
+ assert.equal(canAdminAccess(deletionReviewer,'customers'),false);
 });

@@ -13,6 +13,7 @@ function nodes(n){if(!n||typeof n!=='object')return[];if(Array.isArray(n))return
 function text(n){if(n==null||typeof n==='boolean')return'';if(typeof n!=='object')return String(n);if(Array.isArray(n))return n.map(text).join('');return text(n.props?.children);}
 const apiEmpty=()=>({ok:true,body:{accounts:[],businessAccountIds:[],payouts:[],transactions:[]}});
 const dbEmpty=()=>({data:[],count:0,error:null});
+const kycQueueEmpty=()=>({data:{rows:[],total_count:0,status_counts:{},has_more:false},error:null});
 let pageQueue=Promise.resolve();
 async function withPage(name,fn,{api=apiEmpty,db=dbEmpty,grants=access}={}){
  let releasePage;const previousPage=pageQueue;pageQueue=new Promise(resolve=>{releasePage=resolve;});await previousPage;
@@ -102,12 +103,12 @@ for(const[name,retry,empty] of [
  test(`${name} shows Loading until its read completes, then permits a genuine empty result`,async()=>{
   const pending=deferred();await withPage(name,async h=>{
    assert.match(h.text,/Loading|Refreshing/);assert.ok(!h.text.includes(empty));
-   pending.resolve(dbEmpty());await h.settle();assert.ok(h.text.includes(empty));
+   pending.resolve(name==='KycPage'?kycQueueEmpty():dbEmpty());await h.settle();assert.ok(h.text.includes(empty));
   },{db:()=>pending.promise});
  });
  test(`${name} distinguishes read failure from no records and recovers through Retry`,()=>withPage(name,async h=>{
   assert.match(h.text,/offline/);assert.ok(!h.text.includes(empty));
-  h.setDb(dbEmpty);await h.click(retry);assert.ok(h.text.includes(empty));
+  h.setDb(name==='KycPage'?kycQueueEmpty:dbEmpty);await h.click(retry);assert.ok(h.text.includes(empty));
  },{db:()=>({data:null,error:{message:'offline'}})}));
 }
 test('Audit rejects Supabase error responses, never claims zero or empty, and retries both sources',()=>withPage('AuditPage',async h=>{
@@ -136,7 +137,7 @@ test('KYC queue uses email as display label but keeps missing legal full name ex
  assert.match(h.text,/registered@example.com/);assert.doesNotMatch(h.text,/Unknown customer|Unnamed customer/);
  await h.click('Review');
  assert.ok(h.nodes.some(n=>n.props?.label==='Full name'&&n.props.value==='Not supplied'));
-},{db:()=>({data:[{id:'queue',submission_id:'submission',profile_id:uid,target_role:'driver',status:'pending',profile:{id:uid,email:'registered@example.com',kyc_review_version:1}}],error:null})}));
+},{db:()=>({data:{rows:[{id:'queue',submission_id:'submission',profile_id:uid,target_role:'driver',status:'pending',profile:{id:uid,email:'registered@example.com',kyc_review_version:1}}],total_count:1,status_counts:{pending:1},has_more:false},error:null})}));
 test('Leaving KYC, Financials or Audit prevents a late read from writing to the unmounted page',async()=>{
  for(const name of ['KycPage','FinancialsPage','AuditPage']){
   const pending=deferred();await withPage(name,async h=>{
@@ -172,4 +173,4 @@ test('KYC review still sends the exact submission and review version once, with 
  await h.click('Review');const submit=h.button('Submit Decision');submit.props.onClick();submit.props.onClick();await h.settle();
  const writes=h.calls.filter(c=>c.name==='matmove_review_customer_kyc');assert.equal(writes.length,1);
  assert.deepEqual(writes[0].args,{p_profile:uid,p_submission:'submission-owned',p_expected_version:7,p_decision:'approved',p_reason:''});
-},{db:name=>name==='matmove_review_customer_kyc'?{data:{success:true},error:null}:{data:[{id:'queue',submission_id:'submission-owned',profile_id:uid,target_role:'driver',status:'pending',profile:{id:uid,full_name:'Customer',email:'customer@example.com',kyc_review_version:7}}],error:null}}));
+},{db:name=>name==='matmove_review_customer_kyc'?{data:{success:true},error:null}:{data:{rows:[{id:'queue',submission_id:'submission-owned',profile_id:uid,target_role:'driver',status:'pending',profile:{id:uid,full_name:'Customer',email:'customer@example.com',kyc_review_version:7}}],total_count:1,status_counts:{pending:1},has_more:false},error:null}}));

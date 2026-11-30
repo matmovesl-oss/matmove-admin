@@ -36,7 +36,8 @@ function Info({
 export default function UsersPage() {
   const access=useAdminAccess();
   const allowed=canAccess(access,'customers') || access?.permissions?.includes('*');
-  const owner=allowed&&access?.is_owner===true; // Role recovery is owner-only.
+  const owner=allowed&&access?.is_owner===true; // Role recovery remains owner-only.
+  const canConvertPayroll=allowed&&canAccess(access,'customers.payroll_conversion');
   const stamp=JSON.stringify([access?.id,allowed,access?.is_active,access?.permissions]);
   const current=useRef(stamp);current.current=stamp;
   const [loadedStamp,setLoadedStamp]=useState('');
@@ -58,10 +59,6 @@ export default function UsersPage() {
   const [roleActionBusy,setRoleActionBusy]=useState(false);
   const [roleActionError,setRoleActionError]=useState('');
   const [roleActionNotice,setRoleActionNotice]=useState('');
-  const [deletionRequests,setDeletionRequests]=useState<any[]>([]);
-  const [deletionRequestsError,setDeletionRequestsError]=useState('');
-  const [deletionRequestsLoading,setDeletionRequestsLoading]=useState(false);
-  const [deletionActionBusy,setDeletionActionBusy]=useState(false);
 
   const mounted=useRef(false),readGeneration=useRef(0),hasSnapshot=useRef(false),lastSnapshotStamp=useRef('');
   const fetchUsers=useCallback(async()=>{
@@ -88,25 +85,6 @@ export default function UsersPage() {
     window.addEventListener?.('online',onOnline);
     return()=>{window.removeEventListener?.('online',onOnline);mounted.current=false;readGeneration.current++;};
   },[fetchUsers,stamp]);
-  useEffect(()=>{
-    let active=true;
-    if(!owner){setDeletionRequests([]);return()=>{active=false;};}
-    setDeletionRequestsLoading(true);setDeletionRequestsError('');
-    void (async()=>{
-      try{
-        const {data,error}=await supabase.rpc('matmove_admin_account_deletion_requests',{p_action:'list',p_user_id:null,p_note:null});
-        if(!active)return;
-        if(error||!Array.isArray(data?.rows)){setDeletionRequestsError(error?.message||'Account deletion requests could not be loaded.');return;}
-        setDeletionRequests(data.rows);
-      }catch(err:any){
-        if(active)setDeletionRequestsError(err?.message||'Account deletion requests could not be loaded.');
-      }finally{
-        if(active)setDeletionRequestsLoading(false);
-      }
-    })();
-    return()=>{active=false;};
-  },[owner,stamp]);
-
   const filteredUsers = users.filter(user => {
     const term = search.trim().toLowerCase();
     const matchesSearch = !term || [user.full_name,user.first_name,user.last_name,user.email,user.phone,user.phone_number, user.oname_id]
@@ -117,19 +95,6 @@ export default function UsersPage() {
 
     return matchesSearch && matchesRole;
   });
-
-  async function reviewDeletionRequest(userId:string,action:'under_review'|'reject'){
-    if(!owner||deletionActionBusy)return;
-    setDeletionActionBusy(true);setDeletionRequestsError('');
-    const note=action==='under_review'?'Owner accepted request for manual closure review. Preserve financial, trip and legal records until final settlement is verified.':'Request declined by the account owner. Customer may contact MatMove support for next steps.';
-    try{
-      const {data,error}=await supabase.rpc('matmove_admin_account_deletion_requests',{p_action:action,p_user_id:userId,p_note:note});
-      if(error)throw error;
-      if(data?.success!==true||data.userId!==userId)throw new Error('Deletion review action was not confirmed.');
-      setDeletionRequests(rows=>rows.map(row=>row.user_id===userId?{...row,status:data.status,review_note:note,reviewed_at:new Date().toISOString()}:row));
-    }catch(e:any){setDeletionRequestsError(e.message||'Could not update the deletion request.');}
-    finally{setDeletionActionBusy(false);}
-  }
 
   async function downloadDisplayed() {
     if(exportBusy.current||loading||error||!canAccess(access,'customers'))return;
@@ -150,7 +115,7 @@ export default function UsersPage() {
   }
 
   const handleMakeStaff = async () => {
-    if (!selectedUser || !owner || roleActionBusy || selectedUser.is_payroll_staff===true || !['rider','driver','merchant'].includes(selectedUser.role)) return;
+    if (!selectedUser || !canConvertPayroll || roleActionBusy || selectedUser.is_payroll_staff===true || !['rider','driver','merchant'].includes(selectedUser.role)) return;
     setRoleActionBusy(true);setRoleActionError('');setRoleActionNotice('');
     try {
       const {data,error:updateErr}=await supabase.rpc('matmove_admin_set_staff_role',{p_user_id:selectedUser.id});
@@ -196,11 +161,6 @@ export default function UsersPage() {
       title="Customer Governance"
       subtitle="Monitor and manage Riders, Drivers, Merchants, and Staff Wallets"
     >
-      {owner&&<section aria-label="Account deletion requests" className="my-4 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
-        <div><h2 className="font-bold text-slate-900">Account deletion requests</h2><p className="text-sm text-slate-600">Requests are reviewed here. This queue does not erase profiles or financial history automatically.</p></div>
-        {deletionRequestsError&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{deletionRequestsError}</p>}
-        {deletionRequestsLoading?<p className="text-sm">Loading requests…</p>:deletionRequests.filter(row=>['requested','under_review'].includes(row.status)).length===0?<p className="text-sm text-slate-600">No open account deletion requests.</p>:deletionRequests.filter(row=>['requested','under_review'].includes(row.status)).map(row=><article key={row.id} className="rounded-xl border bg-white p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><b>{row.full_name||row.email||row.user_id}</b><p className="text-xs text-slate-600">{row.email} · {row.phone||'No phone'} · {row.role}</p><p className="mt-1 text-xs text-slate-500">Requested {row.requested_at?new Date(row.requested_at).toLocaleString():'date unavailable'}</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold capitalize">{String(row.status).replace('_',' ')}</span></div><p className="mt-3 text-sm">{row.reason||'No reason supplied.'}</p>{row.status==='requested'&&<div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={deletionActionBusy} onClick={()=>void reviewDeletionRequest(row.user_id,'under_review')} className="min-h-10 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Start review</button><button type="button" disabled={deletionActionBusy} onClick={()=>void reviewDeletionRequest(row.user_id,'reject')} className="min-h-10 rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700">Reject request</button></div>}{row.status==='under_review'&&<p className="mt-3 text-xs text-amber-800">Under review. Verify unsettled funds, outstanding trips/orders and applicable record-retention requirements before any final action.</p>}</article>)}
-      </section>}
       <section aria-label="CSV export" className="my-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
         <div><p className="text-sm font-bold">Export displayed records</p><p className="text-xs text-slate-600">Exports the currently loaded records matching your filters. This is the loaded customer list, not a complete database backup.</p></div>
         <button type="button" onClick={()=>void downloadDisplayed()} disabled={exporting||loading||!!error||!filteredUsers.length||!canAccess(access,'customers')} className="min-h-11 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{exporting?'Exporting…':'Export displayed CSV'}</button>
@@ -374,7 +334,7 @@ export default function UsersPage() {
               </div>
               
               <div className="flex items-center gap-3">
-                {owner && ['rider','driver','merchant'].includes(selectedUser.role) && selectedUser.is_payroll_staff!==true && (
+                {canConvertPayroll && ['rider','driver','merchant'].includes(selectedUser.role) && selectedUser.is_payroll_staff!==true && (
                   <button type="button" onClick={()=>{setRoleActionError('');setConvertStaffPrompt(true);}} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs border border-emerald-200 transition">
                     <Briefcase size={16} /> Convert to Payroll Staff
                   </button>
@@ -394,7 +354,7 @@ export default function UsersPage() {
               </div>
             </div>
 
-            {convertStaffPrompt&&owner&&selectedUser.is_payroll_staff!==true&&['rider','driver','merchant'].includes(selectedUser.role)&&(
+            {convertStaffPrompt&&canConvertPayroll&&selectedUser.is_payroll_staff!==true&&['rider','driver','merchant'].includes(selectedUser.role)&&(
               <section role="group" aria-label="Confirm conversion to Payroll staff" className="mx-8 mt-6 space-y-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4">
                 <h3 className="font-bold text-emerald-950">Convert this account to Payroll staff?</h3>
                 <p className="text-sm text-emerald-900">The person will keep the same Auth login, wallet, KYC documents and financial history. Payroll eligibility is added separately; their current Rider, Driver or Merchant role does not change, and they can continue using the Customer Portal while receiving staff payroll.</p>

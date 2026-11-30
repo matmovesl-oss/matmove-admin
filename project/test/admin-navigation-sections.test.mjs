@@ -9,7 +9,8 @@ test('Admin navigation is grouped into compact expandable workspaces', () => {
   for (const label of [
     'Operations & Support',
     'Finance & Wallets',
-    'Customers & KYC',
+    'Customer Governance',
+    'Compliance & Account Lifecycle',
     'Administration & App Releases',
     'Sports & Tournaments',
     'Games & Events',
@@ -19,7 +20,7 @@ test('Admin navigation is grouped into compact expandable workspaces', () => {
   for (const route of [
     '/financials', '/civitas', '/loading-bonanza', '/cash-payments',
     '/transactions', '/payouts', '/special', '/payroll',
-    '/sports', '/games', '/events', '/customers', '/kyc', '/staff', '/app-releases',
+    '/sports', '/games', '/events', '/customers', '/kyc', '/account-deletions', '/staff', '/app-releases',
   ]) assert.ok(layout.includes(`'${route}'`), `missing Admin route: ${route}`);
 
   assert.match(layout, /aria-expanded=\{expanded\}/);

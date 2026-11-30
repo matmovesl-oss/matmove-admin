@@ -221,7 +221,7 @@ export function createHandler(
         );
       }
 
-      await requireAdmin(req,['kyc'],{client,env,maxTotpAgeSeconds:300});
+      await requireAdmin(req,['kyc','customers'],{client,env,maxTotpAgeSeconds:300});
 
       let body = req.body;
 
@@ -233,12 +233,13 @@ export function createHandler(
         }
       }
 
-      const { userId, documentType } = body || {};
+      const { userId, documentType, submissionId } = body || {};
 
       if (
         typeof userId !== 'string' ||
         !UUID.test(userId) ||
-        !Object.hasOwn(TYPES, documentType)
+        !Object.hasOwn(TYPES, documentType) ||
+        (submissionId !== undefined && (typeof submissionId !== 'string' || !UUID.test(submissionId)))
       ) {
         throw fail(
           400,
@@ -266,10 +267,67 @@ export function createHandler(
         throw fail(404, 'Customer not found.');
       }
 
-      let reference = profile[documentType];
+      let reference = submissionId ? null : profile[documentType];
 
-      // Use the document table if the profile has no reference.
-      if (!reference) {
+      // The review queue sends its selected submission ID. Use only documents
+      // belonging to that exact submission so an older profile reference cannot
+      // be shown in place of the document the Admin is currently reviewing.
+      if (submissionId) {
+        const {
+          data: selectedSubmission,
+          error: selectedSubmissionError,
+        } = await client
+          .from('kyc_submissions')
+          .select('id,profile_id')
+          .eq('id', submissionId)
+          .eq('profile_id', userId)
+          .maybeSingle();
+
+        if (selectedSubmissionError) throw fail(502, 'Unable to verify the selected KYC submission.');
+        if (!selectedSubmission) throw fail(404, 'The selected KYC submission does not belong to this customer.');
+
+        const {
+          data: exactDocuments,
+          error: exactDocumentsError,
+        } = await client
+          .from('kyc_documents')
+          .select('storage_path,document_type,created_at')
+          .eq('submission_id', submissionId)
+          .in('document_type', TYPES[documentType])
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (exactDocumentsError) throw fail(502, 'Unable to load the selected submission document.');
+        if (exactDocuments?.[0]?.storage_path) {
+          reference = exactDocuments[0].storage_path;
+        } else {
+          // A profile-level reference is a valid fallback only for true legacy
+          // accounts whose uploads were never linked to any KYC submission.
+          const { data: customerSubmissions, error: customerSubmissionsError } = await client
+            .from('kyc_submissions')
+            .select('id')
+            .eq('profile_id', userId)
+            .limit(100);
+          if (customerSubmissionsError) throw fail(502, 'Unable to verify legacy KYC uploads.');
+          const customerSubmissionIds = (customerSubmissions || []).map(row => row.id);
+          if (customerSubmissionIds.length) {
+            const { data: linkedDocuments, error: linkedDocumentsError } = await client
+              .from('kyc_documents')
+              .select('id')
+              .in('submission_id', customerSubmissionIds)
+              .limit(1);
+            if (linkedDocumentsError) throw fail(502, 'Unable to verify legacy KYC uploads.');
+            if (linkedDocuments?.length) {
+              throw fail(404, 'This document is not attached to the selected KYC submission. Request a fresh upload instead of using an older ID.');
+            }
+          }
+          reference = profile[documentType];
+        }
+      }
+
+      // Older customer records may predate kyc_documents. In that case the
+      // profile reference remains a controlled, same-customer legacy fallback.
+      if (!submissionId && !reference) {
         const {
           data: submission,
           error,

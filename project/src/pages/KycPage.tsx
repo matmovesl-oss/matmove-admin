@@ -2,7 +2,7 @@
 
 
 import {adminFetch} from '@/lib/adminFetch';
-import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import {useAdminAccess,canAccess} from '@/lib/adminAccess';
 import { supabase } from '../lib/supabase';
 import AdminLayout from '@/components/AdminLayout';
@@ -136,66 +136,77 @@ export function KycPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | KycStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | KycStatus>('pending');
+  const [totalCount,setTotalCount] = useState(0);
+  const [statusCounts,setStatusCounts] = useState<Record<string,number>>({});
+  const [hasMore,setHasMore] = useState(false);
+  const [loadingMore,setLoadingMore] = useState(false);
+  const [debouncedSearch,setDebouncedSearch] = useState(search);
   const [roleFilter, setRoleFilter] = useState<'all' | TargetRole>('all');
   const [selected, setSelected] = useState<KycSubmission | null>(null);
   const [decision, setDecision] = useState<KycDecision>('approved');
   const [reason, setReason] = useState('');
 
-  const loadSubmissions = useCallback(async (silent = false) => {
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>setDebouncedSearch(search),300);
+    return()=>window.clearTimeout(timer);
+  },[search]);
+
+  const loadSubmissions = useCallback(async (silent = false, offset = 0, append = false) => {
     if(!allowed)return;
     const token=++generation.current;
     const valid=()=>mounted.current&&current.current===stamp&&token===generation.current;
     if (!silent) setLoading(true);
+    else if (append) setLoadingMore(true);
     setLoadError('');setLoadedStamp(stamp);
 
     try {
-      if (!supabase) {
-        throw new Error('Supabase is not configured.');
+      if (!supabase) throw new Error('Supabase is not configured.');
+      const {data,error:queryError}=await supabase.rpc('matmove_admin_kyc_queue_page',{
+        p_status:statusFilter,
+        p_role:roleFilter,
+        p_search:debouncedSearch.trim(),
+        p_limit:25,
+        p_offset:offset
+      });
+      if(queryError)throw queryError;
+      if(!Array.isArray(data?.rows))throw new Error('KYC queue response is invalid.');
+      const normalized=data.rows as KycSubmission[];
+      if(valid()){
+        setSubmissions(previous=>append?[...previous,...normalized]:normalized);
+        setTotalCount(Number(data.total_count)||0);
+        setStatusCounts(data.status_counts&&typeof data.status_counts==='object'?data.status_counts:{});
+        setHasMore(data.has_more===true);
       }
-
-      const {data, error: queryError} = await supabase.rpc('matmove_admin_kyc_queue');
-      if (queryError) throw queryError;
-      if (!Array.isArray(data)) throw new Error('KYC queue response is invalid.');
-      const normalized = data as KycSubmission[];
-      if(valid())setSubmissions(normalized);
-    } catch (err: any) {
-      if(valid())setLoadError(err?.message || 'Unable to load KYC submissions.');
-    } finally {
-      if(valid())setLoading(false);
+    }catch(err){
+      const message=err instanceof Error?err.message:(
+        typeof err==='object'&&err!==null&&'message' in err&&typeof err.message==='string'
+          ? err.message
+          : 'Unable to load KYC submissions.'
+      );
+      if(valid())setLoadError(message);
+    }finally{
+      if(valid()){setLoading(false);setLoadingMore(false);}
     }
-  },[stamp,allowed]);
+  },[stamp,allowed,statusFilter,roleFilter,debouncedSearch]);
 
-  useEffect(() => {
-    mounted.current=true;setSubmissions([]);setSelected(null);setError(null);setActionLoading(false);
+  useEffect(()=>{
+    mounted.current=true;
+    setSubmissions([]);
+    setSelected(null);
+    setError(null);
+    setActionLoading(false);
+    setTotalCount(0);
+    setStatusCounts({});
+    setHasMore(false);
+    setLoadingMore(false);
     void loadSubmissions();
     return()=>{mounted.current=false;generation.current++;};
-  }, [loadSubmissions]);
+  },[loadSubmissions]);
 
-  const filteredSubmissions = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const filteredSubmissions=submissions;
+  const visibleSubmissions=submissions;
 
-    return submissions.filter(submission => {
-      const profile = submission.profile;
-      const name = getCustomerName(profile).toLowerCase();
-      const phone = profile?.phone || profile?.phone_number || '';
-      const email = profile?.email || '';
-
-      const matchesSearch =
-        !query ||
-        name.includes(query) ||
-        phone.toLowerCase().includes(query) ||
-        email.toLowerCase().includes(query);
-
-      const matchesStatus =
-        statusFilter === 'all' || submission.status === statusFilter;
-
-      const matchesRole =
-        roleFilter === 'all' || submission.target_role === roleFilter;
-
-      return matchesSearch && matchesStatus && matchesRole;
-    });
-  }, [submissions, search, statusFilter, roleFilter]);
 
   const openReview = (
     submission: KycSubmission,
@@ -304,8 +315,8 @@ export function KycPage() {
               }
               className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-500"
             >
-              <option value="all">All statuses</option>
               <option value="pending">Pending</option>
+              <option value="all">All statuses</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
               <option value="resubmission_required">Resubmission</option>
@@ -334,6 +345,16 @@ export function KycPage() {
           </div>
         </div>
 
+        <div className="grid gap-3 sm:grid-cols-4">
+          {([
+            ['New submissions',statusCounts.pending||0],
+            ['Approved',statusCounts.approved||0],
+            ['Rejected',statusCounts.rejected||0],
+            ['Needs resubmission',statusCounts.resubmission_required||0]
+          ] as const).map(([label,value])=><div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{value}</p></div>)}
+        </div>
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-950">Review the latest submitted application. Open the ID front and back separately in their own private tabs, check the selfie, then record the decision. Private document links expire after five minutes.</div>
+
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm text-left">
@@ -359,7 +380,7 @@ export function KycPage() {
                   </tr>
                 ) : loadError ? (
                   <tr><td colSpan={5} className="p-6"><p role="alert">{loadError}</p><button type="button" onClick={()=>void loadSubmissions()} className="mt-3 min-h-11 font-bold underline">Retry KYC submissions</button></td></tr>
-                ) : filteredSubmissions.length === 0 ? (
+                ) : totalCount === 0 ? (
                   <tr>
                     <td
                       colSpan={5}
@@ -369,7 +390,7 @@ export function KycPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredSubmissions.map(submission => {
+                  visibleSubmissions.map(submission => {
                     const itemProfile = submission.profile;
                     const customerName = getCustomerName(itemProfile);
                     const phone =
@@ -424,6 +445,7 @@ export function KycPage() {
             </table>
           </div>
         </div>
+        <div className="flex items-center justify-between rounded-xl border bg-white px-4 py-3"><p className="text-xs text-slate-500">Showing {visibleSubmissions.length} of {totalCount} matching submissions.</p>{hasMore&&<button type="button" disabled={loading||loadingMore} onClick={()=>void loadSubmissions(true,submissions.length,true)} className="min-h-10 rounded-lg border px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">{loadingMore?'Loading…':'Load 25 more'}</button>}</div>
 
         {selected && loadedStamp===stamp && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -431,7 +453,7 @@ export function KycPage() {
               <div className="flex items-start justify-between border-b border-gray-200 px-6 py-5 sticky top-0 bg-white z-10">
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">
-                    KYC Review
+                    KYC Review — {selected.submission_id?.slice(0,8) || 'Submission'}
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
                     {getCustomerName(profile)} ·{' '}
@@ -536,16 +558,19 @@ export function KycPage() {
                       title="ID Card — Front"
                       documentType="id_card_url"
                       userId={profile?.id}
+                      submissionId={selected.submission_id}
                     />
                     <DocumentCard
                       title="ID Card — Back"
                       documentType="id_card_back_url"
                       userId={profile?.id}
+                      submissionId={selected.submission_id}
                     />
                     <DocumentCard
                       title="Selfie"
                       documentType="selfie_url"
                       userId={profile?.id}
+                      submissionId={selected.submission_id}
                     />
 
                     {selected.target_role === 'driver' && (
@@ -553,6 +578,7 @@ export function KycPage() {
                         title="Driver License"
                         documentType="license_doc_url"
                         userId={profile?.id}
+                        submissionId={selected.submission_id}
                       />
                     )}
 
@@ -561,6 +587,7 @@ export function KycPage() {
                         title="Business Document"
                         documentType="business_doc_url"
                         userId={profile?.id}
+                        submissionId={selected.submission_id}
                       />
                     )}
                   </div>
@@ -666,164 +693,83 @@ export function DocumentCard({
   title,
   documentType,
   userId,
+  submissionId,
 }: {
   title: string;
   documentType: DocumentField;
   userId?: string | null;
+  submissionId?: string | null;
 }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [format, setFormat] = useState<'image' | 'pdf'>('image');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [legacy, setLegacy] = useState(false);
-  const [reload, setReload] = useState(0);
+  const [url,setUrl]=useState<string|null>(null);
+  const [format,setFormat]=useState<'image'|'pdf'>('image');
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState<string|null>(null);
+  const [legacy,setLegacy]=useState(false);
+  const [reload,setReload]=useState(0);
+  const [viewerOpen,setViewerOpen]=useState(false);
 
-  useEffect(() => {
-    if (!userId) return;
-
-    const controller = new AbortController();
-    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
-
-    setUrl(null);
-    setError(null);
-    setLegacy(false);
-    setLoading(true);
-
-    const openDocument = async () => {
-      try {
-        if (!supabase) {
-          throw new Error('Supabase is not configured.');
-        }
-
-        const { data, error: sessionError } =
-          await supabase.auth.getSession();
-
-        if (sessionError || !data.session) {
-          throw new Error('Please sign in to the admin portal.');
-        }
-
-        const response = await adminFetch('/api/admin-kyc-document', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${data.session.access_token}`,
-          },
-          body: JSON.stringify({ userId, documentType }),
-          signal: controller.signal,
+  useEffect(()=>{
+    if(!userId)return;
+    const controller=new AbortController();
+    let expiryTimer:ReturnType<typeof setTimeout>|undefined;
+    setUrl(null);setError(null);setLegacy(false);setViewerOpen(false);setLoading(true);
+    const openDocument=async()=>{
+      try{
+        if(!supabase)throw new Error('Supabase is not configured.');
+        const {data,error:sessionError}=await supabase.auth.getSession();
+        if(sessionError||!data.session)throw new Error('Please sign in to the admin portal.');
+        const response=await adminFetch('/api/admin-kyc-document',{
+          method:'POST',
+          headers:{'Content-Type':'application/json',Authorization:`Bearer ${data.session.access_token}`},
+          body:JSON.stringify({userId,documentType,...(submissionId?{submissionId}:{})}),
+          signal:controller.signal
         });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || 'Unable to open document.');
-        }
-
-        if (!result.signedUrl) {
-          throw new Error(
-            'Document service did not return a viewing link.'
-          );
-        }
-
-        if (controller.signal.aborted) return;
-
-        setUrl(result.signedUrl);
-        setFormat(result.format);
-        setLegacy(Boolean(result.resolvedLegacyReference));
-
-        expiryTimer = setTimeout(() => {
-          setUrl(null);
-          setError(
-            'Viewing link expired. Click Reload to open it again.'
-          );
-        }, result.expiresIn * 1000);
-      } catch (err: any) {
-        if (!controller.signal.aborted) {
-          setError(err.message || 'Unable to open document.');
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||'Unable to open document.');
+        if(!result.signedUrl)throw new Error('Document service did not return a viewing link.');
+        if(controller.signal.aborted)return;
+        setUrl(result.signedUrl);setFormat(result.format);setLegacy(Boolean(result.resolvedLegacyReference));
+        expiryTimer=setTimeout(()=>{setUrl(null);setViewerOpen(false);setError('Viewing link expired. Click Reload to open a fresh private link.');},Math.max(30,Number(result.expiresIn)||300)*1000);
+      }catch(err){if(!controller.signal.aborted)setError(err instanceof Error?err.message:'Unable to open document.');}
+      finally{if(!controller.signal.aborted)setLoading(false);}
     };
-
     void openDocument();
+    return()=>{controller.abort();if(expiryTimer)clearTimeout(expiryTimer);};
+  },[userId,documentType,submissionId,reload]);
 
-    return () => {
-      controller.abort();
-
-      if (expiryTimer) clearTimeout(expiryTimer);
-    };
-  }, [userId, documentType, reload]);
+  useEffect(()=>{
+    if(!viewerOpen)return;
+    const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape')setViewerOpen(false);};
+    window.addEventListener('keydown',closeOnEscape);
+    return()=>window.removeEventListener('keydown',closeOnEscape);
+  },[viewerOpen]);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="font-bold text-slate-900">{title}</h4>
-
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => setReload(value => value + 1)}
-          className="text-xs font-semibold text-indigo-700 disabled:opacity-50"
-        >
-          Reload
-        </button>
+        <div><h4 className="font-bold text-slate-900">{title}</h4><p className="text-[10px] text-slate-500">{submissionId?'This submission':'Customer document'}</p></div>
+        <button type="button" disabled={loading} onClick={()=>setReload(value=>value+1)} className="text-xs font-semibold text-indigo-700 disabled:opacity-50">Reload</button>
       </div>
-
-      {loading && (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <Loader2 size={16} className="animate-spin" />
-          Opening document…
+      {loading&&<div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={16} className="animate-spin"/>Opening private document…</div>}
+      {error&&<p role="status" className="text-sm text-red-700">{error}</p>}
+      {url&&<>
+        {format==='pdf'?<iframe title={title} src={url} className="h-64 w-full rounded-lg border border-slate-200 bg-slate-50"/>:
+          <button type="button" onClick={()=>setViewerOpen(true)} aria-label={`Preview ${title} full screen`} className="block w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+            <img src={url} alt={title} className="h-64 w-full object-contain" onError={()=>{setUrl(null);setError('Preview failed. Reload the document or check its stored file.');}}/>
+          </button>}
+        <div className="flex flex-wrap gap-2">
+          {format==='image'&&<button type="button" onClick={()=>setViewerOpen(true)} className="min-h-10 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800">View image full screen</button>}
+          <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white"><ExternalLink size={14}/>Open document in new tab</a>
         </div>
-      )}
-
-      {error && (
-        <p role="status" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
-
-      {url && (
-        <>
-          {format === 'pdf' ? (
-            <iframe
-              title={title}
-              src={url}
-              className="h-64 w-full rounded-lg border border-slate-200"
-            />
-          ) : (
-            <img
-              src={url}
-              alt={title}
-              className="h-64 w-full rounded-lg bg-slate-50 object-contain"
-              onError={() => {
-                setUrl(null);
-                setError(
-                  'Preview failed. Reload the document or check its stored file.'
-                );
-              }}
-            />
-          )}
-
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white"
-          >
-            <ExternalLink size={14} />
-            Open Document
-          </a>
-
-          {legacy && (
-            <p className="text-xs text-amber-700">
-              An older upload was resolved from this customer's folder.
-              Its saved reference still needs reconciliation.
-            </p>
-          )}
-        </>
-      )}
+        {legacy&&<p className="text-xs text-amber-700">An older upload was resolved from this customer's folder. Its saved reference still needs reconciliation.</p>}
+      </>}
+      {viewerOpen&&url&&format==='image'&&<div className="fixed inset-0 z-[80] flex flex-col bg-slate-950/95 p-3 sm:p-5" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3 text-white">
+          <div><p className="font-bold">{title}</p><p className="text-xs text-slate-300">Private ID preview · link expires automatically</p></div>
+          <div className="flex items-center gap-2"><a href={url} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-slate-900">Open in new tab</a><button type="button" autoFocus onClick={()=>setViewerOpen(false)} aria-label="Close document preview" className="grid h-10 w-10 place-items-center rounded-lg border border-white/30 text-xl text-white">×</button></div>
+        </div>
+        <div className="grid min-h-0 flex-1 place-items-center py-3"><img src={url} alt={title} className="max-h-full max-w-full object-contain"/></div>
+      </div>}
     </div>
   );
 }
