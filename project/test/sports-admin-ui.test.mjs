@@ -102,7 +102,7 @@ test('Sports Admin can start player registration directly from the Players roste
   assert.match(page, /Need to add a player\?/);
   assert.match(page, /onClick=\{\(\)=>setTab\('applications'\)\}/);
   assert.match(page, /MatMove Wallet ID \(SLE or USD\)/);
-  assert.ok(page.includes('wallet ID later from Sports → Players'));
+  assert.ok(page.includes('Wallet ID later from Sports → Players'));
   assert.match(page, /Submit player for approval/);
   assert.match(page, /matmove_sports_application_admin_action/);
 });
@@ -111,8 +111,8 @@ test('Sports Admin can start player registration directly from the Players roste
 test('Admin manual eFootball registration allows a missing MatMove wallet ID', () => {
   const page = read('../src/pages/SportsPage.tsx');
   assert.ok(page.includes('MatMove Wallet ID (SLE or USD) — Optional'));
-  assert.ok(page.includes('A MatMove Wallet ID is optional at registration and can be linked later'));
-  assert.ok(page.includes('wallet ID later from Sports → Players'));
+  assert.ok(page.includes('A wallet ID is optional, so you can register and approve a player now'));
+  assert.ok(page.includes('Wallet ID later from Sports → Players'));
   assert.ok(page.includes('!!a.user_id&&(!a.account_active'));
 });
 
