@@ -221,7 +221,7 @@ export function createHandler(
         );
       }
 
-      await requireAdmin(req,['kyc'],{client,env,maxTotpAgeSeconds:300});
+      await requireAdmin(req,['kyc','customers'],{client,env,maxTotpAgeSeconds:300});
 
       let body = req.body;
 
@@ -233,12 +233,13 @@ export function createHandler(
         }
       }
 
-      const { userId, documentType } = body || {};
+      const { userId, documentType, submissionId } = body || {};
 
       if (
         typeof userId !== 'string' ||
         !UUID.test(userId) ||
-        !Object.hasOwn(TYPES, documentType)
+        !Object.hasOwn(TYPES, documentType) ||
+        (submissionId !== undefined && (typeof submissionId !== 'string' || !UUID.test(submissionId)))
       ) {
         throw fail(
           400,
@@ -267,9 +268,46 @@ export function createHandler(
       }
 
       let reference = profile[documentType];
+      let exactSubmissionDocument = false;
 
-      // Use the document table if the profile has no reference.
-      if (!reference) {
+      // The review queue sends its selected submission ID. Use only documents
+      // belonging to that exact submission so an older profile reference cannot
+      // be shown in place of the document the Admin is currently reviewing.
+      if (submissionId) {
+        const {
+          data: selectedSubmission,
+          error: selectedSubmissionError,
+        } = await client
+          .from('kyc_submissions')
+          .select('id,profile_id')
+          .eq('id', submissionId)
+          .eq('profile_id', userId)
+          .maybeSingle();
+
+        if (selectedSubmissionError) throw fail(502, 'Unable to verify the selected KYC submission.');
+        if (!selectedSubmission) throw fail(404, 'The selected KYC submission does not belong to this customer.');
+
+        const {
+          data: exactDocuments,
+          error: exactDocumentsError,
+        } = await client
+          .from('kyc_documents')
+          .select('storage_path,document_type,created_at')
+          .eq('submission_id', submissionId)
+          .in('document_type', TYPES[documentType])
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (exactDocumentsError) throw fail(502, 'Unable to load the selected submission document.');
+        if (exactDocuments?.[0]?.storage_path) {
+          reference = exactDocuments[0].storage_path;
+          exactSubmissionDocument = true;
+        }
+      }
+
+      // Older customer records may predate kyc_documents. In that case the
+      // profile reference remains a controlled, same-customer legacy fallback.
+      if (!submissionId && !reference) {
         const {
           data: submission,
           error,
