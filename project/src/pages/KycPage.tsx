@@ -140,6 +140,7 @@ export function KycPage() {
   const [totalCount,setTotalCount] = useState(0);
   const [statusCounts,setStatusCounts] = useState<Record<string,number>>({});
   const [hasMore,setHasMore] = useState(false);
+  const [loadingMore,setLoadingMore] = useState(false);
   const [debouncedSearch,setDebouncedSearch] = useState(search);
   const [roleFilter, setRoleFilter] = useState<'all' | TargetRole>('all');
   const [selected, setSelected] = useState<KycSubmission | null>(null);
@@ -156,6 +157,7 @@ export function KycPage() {
     const token=++generation.current;
     const valid=()=>mounted.current&&current.current===stamp&&token===generation.current;
     if (!silent) setLoading(true);
+    else if (append) setLoadingMore(true);
     setLoadError('');setLoadedStamp(stamp);
 
     try {
@@ -179,7 +181,7 @@ export function KycPage() {
     }catch(err){
       if(valid())setLoadError(err instanceof Error?err.message:'Unable to load KYC submissions.');
     }finally{
-      if(valid())setLoading(false);
+      if(valid()){setLoading(false);setLoadingMore(false);}
     }
   },[stamp,allowed,statusFilter,roleFilter,debouncedSearch]);
 
@@ -437,7 +439,7 @@ export function KycPage() {
             </table>
           </div>
         </div>
-        <div className="flex items-center justify-between rounded-xl border bg-white px-4 py-3"><p className="text-xs text-slate-500">Showing {visibleSubmissions.length} of {totalCount} matching submissions.</p>{hasMore&&<button type="button" disabled={loading} onClick={()=>void loadSubmissions(true,submissions.length,true)} className="min-h-10 rounded-lg border px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">{loading?'Loading…':'Load 25 more'}</button>}</div>
+        <div className="flex items-center justify-between rounded-xl border bg-white px-4 py-3"><p className="text-xs text-slate-500">Showing {visibleSubmissions.length} of {totalCount} matching submissions.</p>{hasMore&&<button type="button" disabled={loading||loadingMore} onClick={()=>void loadSubmissions(true,submissions.length,true)} className="min-h-10 rounded-lg border px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">{loadingMore?'Loading…':'Load 25 more'}</button>}</div>
 
         {selected && loadedStamp===stamp && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
