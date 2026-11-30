@@ -177,14 +177,9 @@ export function createHandler(
         }
       });
 
-      const { data: authData, error: authError } = await client.auth.getUser(token);
-      if (authError || !authData?.user) {
-        return res.status(401).json({
-          error: 'Session expired. Please sign in again.'
-        });
-      }
-
-      const {access} = await requireAdmin(req, ['financials', 'games.settings', 'special'], {client, env, maxTotpAgeSeconds:req.method==='POST'?300:undefined});
+      // requireAdmin validates the bearer token, live session registry and
+      // current staff assignment. Do not perform a second getUser() round trip.
+      const {access} = await requireAdmin(req, ['financials', 'games.settings', 'special'], {client, env});
       const financial = canAdminAccess(access, 'financials');
       const special = canAdminAccess(access, 'special');
 

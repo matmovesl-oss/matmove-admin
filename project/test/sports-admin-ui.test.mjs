@@ -133,3 +133,15 @@ test('Sports Winners explains that a champion waits for wallet and identity veri
   assert.ok(page.includes('active unfrozen account'));
   assert.ok(page.includes('confirm the Grand Final result'));
 });
+
+test('Match Result selector explains bracket readiness and only enables scoreable matches', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  assert.match(page, /const resultMatches=data\.matches\.filter\(m=>m\.player1_id&&m\.player2_id&&m\.status!=='confirmed'\)/);
+  assert.match(page, /No matches have been generated yet/);
+  assert.match(page, /Current roster: \{approvedPlayerCount\}\/16 approved/);
+  assert.match(page, /Open bracket setup/);
+  assert.match(page, /disabled=\{!resultMatches\.length\|\|busy\}/);
+  assert.match(page, /resultMatches\.map\(m=>/);
+  assert.match(page, /disabled=\{busy\|\|!resultMatches\.length\|\|!result\.match_id\}/);
+  assert.ok(page.includes('MatMove Wallet ID (SLE or USD) — Optional'));
+});
