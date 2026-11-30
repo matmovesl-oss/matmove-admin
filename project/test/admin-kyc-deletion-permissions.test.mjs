@@ -50,6 +50,14 @@ test('KYC images resolve from the exact submission and can be viewed alone in a 
   assert.match(page, /Open in new tab/);
 });
 
+test('KYC document service never substitutes an older profile ID for a newer submission', async () => {
+  const api = await read('../api/admin-kyc-document.js');
+  assert.ok(api.includes("let reference = submissionId ? null : profile[documentType]"));
+  assert.ok(api.includes(".eq('submission_id', submissionId)"));
+  assert.ok(api.includes("This document is not attached to the selected KYC submission."));
+  assert.ok(api.includes("if (!submissionId && !reference)"));
+  assert.ok(api.includes("resolvedLegacyReference"));
+});
 test('account deletion has its own Admin route and is not embedded in Customer Governance', async () => {
   const page = await read('../src/pages/AccountDeletionPage.tsx');
   const users = await read('../src/pages/UsersPage.tsx');
