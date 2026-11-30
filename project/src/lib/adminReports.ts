@@ -45,7 +45,7 @@ export async function loadReportInsights(userId:string,period:ReportPeriod,signa
  const body=await get({view:'report-insights',period},userId,signal);
  const expected=period==='daily'?30:12;
  const validCount=(value:unknown)=>typeof value==='string'&&/^[0-9]+$/.test(value);
- const validDate=(value:unknown)=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'));
+ const validDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'));
  const series=(value:unknown,check:(point:any)=>boolean)=>Array.isArray(value)&&value.length===expected&&value.every(check);
  const base=(point:any)=>point&&validDate(point.date);
  if(body.period!==period||!Number.isFinite(Date.parse(body.generatedAt))||!validDate(body.windowStart)||!validDate(body.windowEnd)||!body.metrics||!body.trends||!body.leaderboards)throw new Error('Analytics response was not confirmed.');
