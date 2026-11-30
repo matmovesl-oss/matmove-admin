@@ -72,7 +72,7 @@ const moduleRow={id:'customers',title:'Customers',permission:'customers',status:
 const trendDates=Array.from({length:30},(_,i)=>new Date(Date.UTC(2026,9,1+i)).toISOString().slice(0,10));
 const overviewBody=(extra={})=>({actor:user,generatedAt:'2026-10-24T12:00:00Z',trends:{actor:user,period:'daily',generatedAt:'2026-10-24T12:00:00Z',bookings:trendDates.map(date=>({date,total:'0',completed:'0',cancelled:'0'})),registrations:trendDates.map(date=>({date,total:'0'})),platformFees:null},modules:[moduleRow],recentBookings:[],...extra});
 const response=()=>({setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}});
-function api(body=overviewBody(),access=owner){const calls=[];const authorize=async()=>({user:{id:user},access,client:{rpc:async(name,args)=>{calls.push({name,args});return {data:name.endsWith('catalog')?[definition]:body};}}});return {authorize,calls,handler:createReportHandler({authorize})};}
+function api(body=overviewBody(),access=owner){const calls=[];const authorize=async()=>({user:{id:user},access,client:{rpc:async(name,args)=>{calls.push({name,args});return {data:name.endsWith('catalog')?[definition]:name==='matmove_admin_dashboard_trends'?body.trends:body};}}});return {authorize,calls,handler:createReportHandler({authorize})};}
 const request={method:'GET',url:'/api/admin-staff?view=report-overview'};
 test('overview API uses the verified actor and the existing staff API route without invoking a mutation',async()=>{
  const h=api();const r=response();await createHandler({authorize:h.authorize})(request,r);assert.equal(r.code,200);assert.equal(h.calls[1].name,'matmove_admin_report_overview');assert.equal(h.calls[1].args.p_actor,user);
