@@ -348,7 +348,7 @@ export function KycPage() {
             ['Needs resubmission',statusCounts.resubmission_required||0]
           ] as const).map(([label,value])=><div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{value}</p></div>)}
         </div>
-        <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-950">Review the latest submission for each customer. Open both sides of the ID separately, verify the selfie, and then record the decision. Private document links expire after five minutes.</div>
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-950">Review the latest submitted application. Open the ID front and back separately in their own private tabs, check the selfie, then record the decision. Private document links expire after five minutes.</div>
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
