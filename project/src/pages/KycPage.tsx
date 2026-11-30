@@ -179,7 +179,12 @@ export function KycPage() {
         setHasMore(data.has_more===true);
       }
     }catch(err){
-      if(valid())setLoadError(err instanceof Error?err.message:'Unable to load KYC submissions.');
+      const message=err instanceof Error?err.message:(
+        typeof err==='object'&&err!==null&&'message' in err&&typeof err.message==='string'
+          ? err.message
+          : 'Unable to load KYC submissions.'
+      );
+      if(valid())setLoadError(message);
     }finally{
       if(valid()){setLoading(false);setLoadingMore(false);}
     }
@@ -429,7 +434,7 @@ export function KycPage() {
                             title={!submission.submission_id ? 'This user has not submitted verification yet.' : 'Review submitted verification'}
                             className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition"
                           >
-                            Open KYC review
+                            Review
                           </button>
                         </td>
                       </tr>
