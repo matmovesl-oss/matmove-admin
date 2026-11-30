@@ -19,6 +19,7 @@ const GamesPage = lazy(() => import('./pages/GamesPage').then(m => ({default: m.
 const SportsPage = lazy(() => import('./pages/SportsPage').then(m => ({default: m.SportsPage})));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const KycPage = lazy(() => import('./pages/KycPage').then(m => ({default: m.KycPage})));
+const AccountDeletionPage = lazy(() => import('./pages/AccountDeletionPage').then(m => ({default: m.AccountDeletionPage})));
 const FinancialsPage = lazy(() => import('./pages/FinancialsPage').then(m => ({default: m.FinancialsPage})));
 const LoadingBonanzaPage = lazy(() => import('./pages/LoadingBonanzaPage'));
 const PayoutsPage = lazy(() => import('./pages/PayoutsPage').then(m => ({default: m.PayoutsPage})));
@@ -113,6 +114,7 @@ function Console({session,recovery,onRecoveryDone}:{session:any;recovery:boolean
  <Route path="/games" element={<GameGate access={access}/>}/>
  <Route path="/sports" element={<Gate access={access} section="sports"><SportsPage/></Gate>}/>
  <Route path="/kyc" element={<Gate access={access} section="kyc"><KycPage/></Gate>}/>
+ <Route path="/account-deletions" element={<Gate access={access} section="account-deletions"><AccountDeletionPage/></Gate>}/>
  <Route path="/civitas" element={<Gate access={access} section="financials"><CivitasAdministrativePage/></Gate>}/>
  <Route path="/special" element={<Gate access={access} section="special"><SpecialOperationsPage/></Gate>}/>
  <Route path="/payroll" element={<Gate access={access} section="special"><AdministrativePayrollPage/></Gate>}/>
