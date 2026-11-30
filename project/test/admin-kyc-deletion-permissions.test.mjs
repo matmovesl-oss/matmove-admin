@@ -22,15 +22,15 @@ test('KYC review queue is database paginated and defaults to new submissions', a
 test('database permissions keep deletion review and payroll conversion separate', async () => {
   const accessMigration = await read('../supabase/migrations/20261130141524_matmove_admin_kyc_deletion_payroll_permissions_v1.sql');
   assert.match(accessMigration, /'account-deletions'/);
-  assert.match(accessMigration, /'customers\\.payroll_conversion'/);
-  assert.match(accessMigration, /matmove_admin_can\\('customers\\.payroll_conversion'\\)/);
-  assert.match(accessMigration, /matmove_admin_can\\('account-deletions'\\)/);
-  assert.match(accessMigration, /jsonb_array_length\\(p_permissions\\) between 1 and 30/);
+  assert.ok(accessMigration.includes("'customers.payroll_conversion'"));
+  assert.ok(accessMigration.includes("matmove_admin_can('customers.payroll_conversion')"));
+  assert.ok(accessMigration.includes("matmove_admin_can('account-deletions')"));
+  assert.ok(accessMigration.includes('jsonb_array_length(p_permissions) between 1 and 30'));
 });
 
 test('KYC server queue returns only real submissions for stable pages', async () => {
   const submissionsOnly = await read('../supabase/migrations/20261130142146_matmove_admin_kyc_queue_submissions_only_v1.sql');
-  assert.equal((submissionsOnly.match(/s\\.id IS NOT NULL/g)||[]).length,3);
+  assert.equal((submissionsOnly.match(/s\.id IS NOT NULL/g)||[]).length,3);
 });
 
 test('KYC images resolve from the exact submission and can be viewed alone in a private viewer', async () => {
