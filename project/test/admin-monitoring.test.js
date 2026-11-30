@@ -69,7 +69,8 @@ test('missing and failing sources remain unavailable instead of becoming success
 });
 const definition={id:'customers',title:'Customers',permission:'customers',columns:['id'],available:true};
 const moduleRow={id:'customers',title:'Customers',permission:'customers',status:'ok',count:'502',groups:[{value:'rider',count:'500'}],completedMoney:null,unverifiedCompleted:null,message:null};
-const overviewBody=(extra={})=>({actor:user,generatedAt:'2026-10-24T12:00:00Z',modules:[moduleRow],recentBookings:[],...extra});
+const trendDates=Array.from({length:30},(_,i)=>new Date(Date.UTC(2026,9,1+i)).toISOString().slice(0,10));
+const overviewBody=(extra={})=>({actor:user,generatedAt:'2026-10-24T12:00:00Z',trends:{actor:user,period:'daily',generatedAt:'2026-10-24T12:00:00Z',bookings:trendDates.map(date=>({date,total:'0',completed:'0',cancelled:'0'})),registrations:trendDates.map(date=>({date,total:'0'})),platformFees:null},modules:[moduleRow],recentBookings:[],...extra});
 const response=()=>({setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}});
 function api(body=overviewBody(),access=owner){const calls=[];const authorize=async()=>({user:{id:user},access,client:{rpc:async(name,args)=>{calls.push({name,args});return {data:name.endsWith('catalog')?[definition]:body};}}});return {authorize,calls,handler:createReportHandler({authorize})};}
 const request={method:'GET',url:'/api/admin-staff?view=report-overview'};
@@ -113,7 +114,7 @@ test('loading and failed monitoring do not render empty bookings or successful z
  assert.match(h.text,/Loading system monitoring/);assert.doesNotMatch(h.text,/No bookings have/);
  wait.resolve({ok:false,body:{error:'Monitoring offline'}});await h.settle();assert.match(h.text,/Monitoring offline/);assert.doesNotMatch(h.text,/Database records/);
  failing=false;await h.click('Retry dashboard');assert.match(h.text,/502/);assert.match(h.text,/Database last synced/);
- },{fetcher:()=>failing?wait.promise:Promise.resolve({ok:true,body:overviewBody()})});
+ },{fetcher:url=>failing?wait.promise:Promise.resolve(url.includes('view=report-overview')?{ok:false,body:{error:'502 Monitoring upstream unavailable'}}:{ok:true,body:{accounts:[],platform:{}}})});
 });
 test('partial module failures stay visible and shared treasury IDs are shown once without currency mixing',()=>page(async h=>{
  assert.match(h.text,/Source unavailable/);assert.match(h.text,/No successful count/);assert.match(h.text,/SLE 12.34/);assert.match(h.text,/USD 5.00/);
