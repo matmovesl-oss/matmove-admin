@@ -20,7 +20,7 @@ type DeletionRequest = {
   role: string | null;
 };
 
-const label = (status: DeletionStatus) => status.replaceAll('_', ' ');
+const label = (status: DeletionStatus) => status.replace(/_/g, ' ');
 const dateLabel = (value: string | null) => {
   if (!value) return '—';
   const date = new Date(value);
