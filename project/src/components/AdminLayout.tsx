@@ -87,9 +87,15 @@ const navSections = [
   },
   {
     key: 'customer-governance',
-    name: 'Customers & KYC',
+    name: 'Customer Governance',
     icon: Users,
-    paths: ['/customers', '/kyc', '/account-deletions'],
+    paths: ['/customers'],
+  },
+  {
+    key: 'compliance',
+    name: 'Compliance & Account Lifecycle',
+    icon: ShieldAlert,
+    paths: ['/kyc', '/account-deletions'],
   },
   {
     key: 'admin-releases',
