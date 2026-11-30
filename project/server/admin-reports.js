@@ -37,21 +37,74 @@ function catalogRows(value){
  !Array.isArray(r.columns)||!r.columns.length||r.columns.some(c=>typeof c!=='string'||!fields.test(c))||typeof r.available!=='boolean'))throw failure(503,'Report catalog was not confirmed.');
  return value;
 }
+function insightRows(value, userId, period, access) {
+ const count=v=>typeof v==='string'&&/^[0-9]+$/.test(v);
+ const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'));
+ const array=(items,length,check)=>Array.isArray(items)&&items.length===length&&items.every(check);
+ const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+ const financial=canAdminAccess(access,'financials');
+ const customerAccess=financial&&canAdminAccess(access,'customers');
+ const driverAccess=financial&&canAdminAccess(access,'dispatch');
+ const merchantAccess=financial&&canAdminAccess(access,'transactions');
+ const periods=period==='daily'?30:12;
+ if(!value||value.actor!==userId||value.period!==period||!Number.isFinite(Date.parse(value.generatedAt))||
+  !date(value.windowStart)||!date(value.windowEnd)||!value.metrics||!value.trends||!value.leaderboards)throw failure(503,'Analytics response was not confirmed.');
+ const metricFields=['grossTurnoverMinor','platformFeesMinor','driverEarningsMinor','merchantSalesMinor','activityCount','completedRides','merchantOrders','activeCustomers','newCustomers'];
+ for(const field of metricFields)if(value.metrics[field]!==null&&!count(value.metrics[field]))throw failure(503,'An analytics metric was not confirmed.');
+ for(const field of ['grossTurnoverMinor','platformFeesMinor','driverEarningsMinor','activityCount']){
+  if(financial?(value.metrics[field]===null):value.metrics[field]!==null)throw failure(503,'Analytics permissions were not confirmed.');
+ }
+ if((customerAccess?value.metrics.activeCustomers===null:value.metrics.activeCustomers!==null)||
+  (canAdminAccess(access,'customers')?value.metrics.newCustomers===null:value.metrics.newCustomers!==null)||
+  (financial&&canAdminAccess(access,'dispatch')?value.metrics.completedRides===null:value.metrics.completedRides!==null)||
+  (merchantAccess?(value.metrics.merchantSalesMinor===null||value.metrics.merchantOrders===null):(value.metrics.merchantSalesMinor!==null||value.metrics.merchantOrders!==null))) {
+  throw failure(503,'Analytics permissions were not confirmed.');
+ }
+ const trends=value.trends;
+ const bookingPoint=p=>p&&date(p.date)&&count(p.total)&&count(p.completed)&&count(p.cancelled);
+ const registrationPoint=p=>p&&date(p.date)&&count(p.total);
+ const activityPoint=p=>p&&date(p.date)&&count(p.grossMinor)&&count(p.platformFeeMinor)&&count(p.driverEarningsMinor)&&count(p.merchantSalesMinor);
+ if((canAdminAccess(access,'dispatch')?!array(trends.bookings,periods,bookingPoint):trends.bookings!==null)||
+  (canAdminAccess(access,'customers')?!array(trends.registrations,periods,registrationPoint):trends.registrations!==null)||
+  (financial?!array(trends.activity,periods,activityPoint):trends.activity!==null))throw failure(503,'Analytics chart data was not confirmed.');
+ const leaders=value.leaderboards;
+ const customerRow=r=>r&&uuid(r.id)&&typeof r.name==='string'&&r.name.length>0&&typeof r.role==='string'&&count(r.turnover_minor)&&count(r.transactions);
+ const driverRow=r=>r&&uuid(r.id)&&typeof r.name==='string'&&r.name.length>0&&count(r.earnings_minor)&&count(r.completed_trips);
+ const merchantRow=r=>r&&uuid(r.id)&&typeof r.name==='string'&&r.name.length>0&&count(r.sales_minor)&&count(r.completed_orders);
+ const validLeaders=(items,enabled,check)=>enabled
+  ?Array.isArray(items)&&items.length<=10&&items.every(check)
+  :items===null;
+ if(!validLeaders(leaders.customers,customerAccess,customerRow)||
+  !validLeaders(leaders.drivers,driverAccess,driverRow)||
+  !validLeaders(leaders.merchants,merchantAccess,merchantRow)) {
+  throw failure(503,'Analytics rankings were not confirmed.');
+ }
+ return value;
+}
+
 export function createReportHandler({authorize=requireAdmin,env=process.env,now=()=>Date.now(),fetcher=fetch}={}){
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   try{
    if(req.method!=='GET')throw failure(405,'Use GET for reports.');
    const q=query(req);
-   if(!['report-catalog','report-page','report-overview'].includes(q.view))throw failure(400,'Unknown report view.');
-   if(q.view==='report-overview'&&q.period&&!['daily','weekly','monthly'].includes(q.period))throw failure(400,'Choose a daily, weekly or monthly dashboard period.');
-   if(q.view!=='report-overview'&&q.period)throw failure(400,'Chart periods are only valid for the dashboard overview.');
+   if(!['report-catalog','report-page','report-overview','report-insights'].includes(q.view))throw failure(400,'Unknown report view.');
+   if(['report-overview','report-insights'].includes(q.view)&&q.period&&!['daily','weekly','monthly'].includes(q.period))throw failure(400,'Choose a daily, weekly or monthly reporting period.');
+   if(!['report-overview','report-insights'].includes(q.view)&&q.period)throw failure(400,'Chart periods are only valid for analytics views.');
    const {client,user,access}=await authorize(req,PERMISSION_KEYS,{env,maxTotpAgeSeconds:req.method==='POST'?300:undefined});
    if(q.actor&&q.actor!==user.id)throw failure(409,'Your signed-in account changed. Reopen Reports.');
    const catalog=await client.rpc('matmove_admin_report_catalog',{p_actor:user.id});if(catalog.error)rpcError(catalog.error);
    // Check authoritative assignments again; never use a requested permission as a grant.
    const reports=catalogRows(catalog.data).filter(r=>canAdminAccess(access,r.permission));
    const gatewayReports=GATEWAY_REPORTS.filter(r=>gatewayConfigured(env)&&canAdminAccess(access,r.permission)&&reports.some(d=>d.permission===r.permission)).map(r=>({...r,available:gatewayConfigured(env)}));
+
+   if(q.view==='report-insights'){
+    if(q.report||q.cursor)throw failure(400,'Invalid analytics request.');
+    const period=q.period||'daily';
+    const result=await client.rpc('matmove_admin_report_insights',{p_actor:user.id,p_period:period});
+    if(result.error)rpcError(result.error);
+    return res.status(200).json(insightRows(result.data,user.id,period,access));
+   }
    if(q.view==='report-overview'){
     if(q.report||q.cursor)throw failure(400,'Invalid monitoring request.');
     const period=q.period||'daily';

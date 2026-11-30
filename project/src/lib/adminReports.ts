@@ -1,6 +1,24 @@
 
 import {adminFetch} from './adminFetch';
 import {supabase} from './supabase';
+
+export type ReportPeriod='daily'|'weekly'|'monthly';
+export type ReportInsightPoint={
+ date:string;total?:string;completed?:string;cancelled?:string;
+ grossMinor?:string;platformFeeMinor?:string;driverEarningsMinor?:string;merchantSalesMinor?:string;
+};
+export type ReportLeaderboardRow={id:string;name:string;role?:string;turnover_minor?:string;transactions?:string;earnings_minor?:string;completed_trips?:string;sales_minor?:string;completed_orders?:string};
+export type ReportInsights={
+ actor:string;period:ReportPeriod;generatedAt:string;windowStart:string;windowEnd:string;
+ metrics:{
+  grossTurnoverMinor:string|null;platformFeesMinor:string|null;driverEarningsMinor:string|null;
+  merchantSalesMinor:string|null;activityCount:string|null;completedRides:string|null;
+  merchantOrders:string|null;activeCustomers:string|null;newCustomers:string|null;
+ };
+ trends:{bookings:ReportInsightPoint[]|null;registrations:ReportInsightPoint[]|null;activity:ReportInsightPoint[]|null};
+ leaderboards:{customers:ReportLeaderboardRow[]|null;drivers:ReportLeaderboardRow[]|null;merchants:ReportLeaderboardRow[]|null};
+};
+
 export type ReportDefinition={id:string;title:string;permission:string;columns:string[];available:boolean;note:string;source?:'database'|'gateway'};
 export type ReportRow=Record<string,string|number|boolean|null>;
 export type CompleteReport={actor:string;report:string;columns:string[];rows:ReportRow[];cutoff:string;note:string;source?:'database'|'gateway';complete:true};
@@ -22,6 +40,24 @@ export async function loadReportCatalog(userId:string,signal?:AbortSignal):Promi
  if(!Array.isArray(body.reports))throw new Error('Report catalog unavailable.');
  return body.reports;
 }
+
+export async function loadReportInsights(userId:string,period:ReportPeriod,signal?:AbortSignal):Promise<ReportInsights>{
+ const body=await get({view:'report-insights',period},userId,signal);
+ const expected=period==='daily'?30:12;
+ const validCount=(value:unknown)=>typeof value==='string'&&/^[0-9]+$/.test(value);
+ const validDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'));
+ const series=(value:unknown,check:(point:any)=>boolean)=>Array.isArray(value)&&value.length===expected&&value.every(check);
+ const base=(point:any)=>point&&validDate(point.date);
+ if(body.period!==period||!Number.isFinite(Date.parse(body.generatedAt))||!validDate(body.windowStart)||!validDate(body.windowEnd)||!body.metrics||!body.trends||!body.leaderboards)throw new Error('Analytics response was not confirmed.');
+ const metricKeys=['grossTurnoverMinor','platformFeesMinor','driverEarningsMinor','merchantSalesMinor','activityCount','completedRides','merchantOrders','activeCustomers','newCustomers'];
+ if(metricKeys.some(key=>body.metrics[key]!==null&&!validCount(body.metrics[key])))throw new Error('Analytics metrics were not confirmed.');
+ if(body.trends.bookings!==null&&!series(body.trends.bookings,p=>base(p)&&validCount(p.total)&&validCount(p.completed)&&validCount(p.cancelled)))throw new Error('Booking chart data was not confirmed.');
+ if(body.trends.registrations!==null&&!series(body.trends.registrations,p=>base(p)&&validCount(p.total)))throw new Error('Registration chart data was not confirmed.');
+ if(body.trends.activity!==null&&!series(body.trends.activity,p=>base(p)&&validCount(p.grossMinor)&&validCount(p.platformFeeMinor)&&validCount(p.driverEarningsMinor)&&validCount(p.merchantSalesMinor)))throw new Error('Turnover chart data was not confirmed.');
+ await identity(userId);
+ return body as ReportInsights;
+}
+
 // Returns ONLY after the server confirms the final page. A failed, cancelled or
 // revoked request never returns partial rows as a complete report.
 export async function loadCompleteReport({userId,report,signal,onProgress}: {
