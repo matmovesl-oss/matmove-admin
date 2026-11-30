@@ -20,6 +20,7 @@ export const SECTION_GROUPS = [
     items: [
       ['kyc', 'KYC & Onboarding', '/kyc'],
       ['customers', 'Customer Governance', '/customers'],
+      ['account-deletions', 'Account Deletion Requests', '/account-deletions'],
     ],
   },
   {
@@ -64,13 +65,18 @@ export const SECTION_GROUPS = [
   },
 ];
 
-export const PERMISSION_KEYS = SECTION_GROUPS.flatMap(g => g.items.map(i => i[0]));
+export const CAPABILITY_KEYS = ['customers.payroll_conversion'];
+export const PERMISSION_KEYS = [...SECTION_GROUPS.flatMap(g => g.items.map(i => i[0])), ...CAPABILITY_KEYS];
 
 export function validPermissions(value) {
   if (!Array.isArray(value) || value.length > PERMISSION_KEYS.length || value.some(p => typeof p !== 'string' || !PERMISSION_KEYS.includes(p))) {
     throw new Error('Select valid section assignments.');
   }
-  return [...new Set(value)];
+  const permissions = [...new Set(value)];
+  if (permissions.includes('customers.payroll_conversion') && !permissions.includes('customers')) {
+    throw new Error('Payroll conversion requires Customer Governance access.');
+  }
+  return permissions;
 }
 
 export function canAdminAccess(a, key) {
