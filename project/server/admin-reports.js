@@ -72,9 +72,12 @@ function insightRows(value, userId, period, access) {
  const customerRow=r=>r&&uuid(r.id)&&typeof r.name==='string'&&r.name.length>0&&typeof r.role==='string'&&count(r.turnover_minor)&&count(r.transactions);
  const driverRow=r=>r&&uuid(r.id)&&typeof r.name==='string'&&r.name.length>0&&count(r.earnings_minor)&&count(r.completed_trips);
  const merchantRow=r=>r&&uuid(r.id)&&typeof r.name==='string'&&r.name.length>0&&count(r.sales_minor)&&count(r.completed_orders);
- if((customerAccess?!array(leaders.customers,leaders.customers.length,customerRow)||leaders.customers.length>10:leaders.customers!==null)||
-  (driverAccess?!array(leaders.drivers,leaders.drivers.length,driverRow)||leaders.drivers.length>10:leaders.drivers!==null)||
-  (merchantAccess?!array(leaders.merchants,leaders.merchants.length,merchantRow)||leaders.merchants.length>10:leaders.merchants!==null)) {
+ const validLeaders=(items,enabled,check)=>enabled
+  ?Array.isArray(items)&&items.length<=10&&items.every(check)
+  :items===null;
+ if(!validLeaders(leaders.customers,customerAccess,customerRow)||
+  !validLeaders(leaders.drivers,driverAccess,driverRow)||
+  !validLeaders(leaders.merchants,merchantAccess,merchantRow)) {
   throw failure(503,'Analytics rankings were not confirmed.');
  }
  return value;
