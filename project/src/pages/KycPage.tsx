@@ -194,6 +194,7 @@ export function KycPage() {
     setTotalCount(0);
     setStatusCounts({});
     setHasMore(false);
+    setLoadingMore(false);
     void loadSubmissions();
     return()=>{mounted.current=false;generation.current++;};
   },[loadSubmissions]);
