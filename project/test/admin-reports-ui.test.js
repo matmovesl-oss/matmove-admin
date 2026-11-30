@@ -12,6 +12,22 @@ const win={...customer,id:'spin_winnings',title:'Wheel winnings',permission:'gam
 const complete=(rows=[{id:'1',email:'test@example.com'}])=>({actor:user,report:'customers',columns:customer.columns,rows,complete:true,cutoff:'2026-10-24T12:00:00Z',note:'Database history'});
 function text(n){if(n==null||typeof n==='boolean')return'';if(typeof n!=='object')return String(n);if(Array.isArray(n))return n.map(text).join('');return text(n.props?.children);}
 function nodes(n){if(!n||typeof n!=='object')return[];if(Array.isArray(n))return n.flatMap(nodes);return[n,...nodes(n.props?.children)];}
+
+function insightFixture(userId,period,access){
+ const length=period==='daily'?30:12;
+ const permission=(key)=>access?.is_owner===true||(Array.isArray(access?.permissions)&&access.permissions.includes(key));
+ const financial=permission('financials'),customers=permission('customers'),dispatch=permission('dispatch'),transactions=permission('transactions');
+ const dates=Array.from({length},(_,i)=>new Date(Date.UTC(2026,10,1+i*(period==='daily'?1:period==='weekly'?7:30))).toISOString().slice(0,10));
+ const zeros=dates.map(date=>({date,total:'0'}));
+ return {actor:userId,period,generatedAt:'2026-11-30T18:00:00.000Z',windowStart:'2026-11-01',windowEnd:'2026-11-30',
+  metrics:{grossTurnoverMinor:financial?'0':null,platformFeesMinor:financial?'0':null,driverEarningsMinor:financial?'0':null,
+   merchantSalesMinor:financial&&transactions?'0':null,activityCount:financial?'0':null,completedRides:financial&&dispatch?'0':null,
+   merchantOrders:financial&&transactions?'0':null,activeCustomers:financial&&customers?'0':null,newCustomers:customers?'0':null},
+  trends:{bookings:dispatch?dates.map(date=>({date,total:'0',completed:'0',cancelled:'0'})):null,
+   registrations:customers?zeros:null,activity:financial?dates.map(date=>({date,grossMinor:'0',platformFeeMinor:'0',driverEarningsMinor:'0',merchantSalesMinor:'0'})):null},
+  leaderboards:{customers:financial&&customers?[]:null,drivers:financial&&dispatch?[]:null,merchants:financial&&transactions?[]:null}};
+}
+
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
 async function bundle(file){
  const dir=await mkdtemp(join(process.cwd(),'.report-ui-')),out=join(dir,'module.mjs');
@@ -22,11 +38,11 @@ async function bundle(file){
    b.onResolve({filter:/^@\/lib\/(adminAccess|adminReports|csvExport|supabase|adminFetch)$/},a=>({path:a.path.split('/').at(-1),namespace:'mock'}));
    b.onResolve({filter:/^@\/components\/AdminLayout$/},()=>({path:'layout',namespace:'mock'}));
    b.onLoad({filter:/.*/,namespace:'mock'},a=>({resolveDir:process.cwd(),contents:({
-    hooks:'export const {useState,useEffect,useRef}=globalThis.__reportUI.hooks;',
+    hooks:'export const {useState,useEffect,useRef,useMemo}=globalThis.__reportUI.hooks;',
     router:'export const Link="a";export const useNavigate=()=>()=>{};export const useLocation=()=>({pathname:"/reports",search:""});',
     layout:'export default function Layout(){return null;}',
     adminAccess:`export {canAdminAccess as canAccess} from ${JSON.stringify(join(process.cwd(),'shared/admin-permissions.js'))};import {SECTION_GROUPS} from ${JSON.stringify(join(process.cwd(),'shared/admin-permissions.js'))};export const sections=SECTION_GROUPS.flatMap(g=>g.items);export const useAdminAccess=()=>globalThis.__reportUI.access;`,
-    adminReports:'export const loadReportCatalog=(...a)=>globalThis.__reportUI.catalog(...a);export const loadCompleteReport=(...a)=>globalThis.__reportUI.history(...a);',
+    adminReports:'export const loadReportCatalog=(...a)=>globalThis.__reportUI.catalog(...a);export const loadReportInsights=(...a)=>globalThis.__reportUI.insights(...a);export const loadCompleteReport=(...a)=>globalThis.__reportUI.history(...a);',
     csvExport:'export const exportCompleteCsv=(...a)=>globalThis.__reportUI.download(...a);',
     supabase:'export const supabase=globalThis.__reportUI.db;',
     adminFetch:'export const adminFetch=(...a)=>globalThis.__reportUI.fetch(...a);'
@@ -35,13 +51,14 @@ async function bundle(file){
  }catch(e){await rm(dir,{recursive:true,force:true});throw e;}
 }
 async function page(fn,options={}){
- const slots=[],effects=[],calls={catalog:[],history:[],download:[]};let index=0,dirty=true,tree;
+ const slots=[],effects=[],calls={catalog:[],insights:[],history:[],download:[]};let index=0,dirty=true,tree;
  const changed=(a,b)=>!a||a.length!==b?.length||a.some((v,i)=>!Object.is(v,b[i]));
  globalThis.__reportUI={access:options.access||owner,
   catalog:async(...args)=>{calls.catalog.push(args);return options.catalog?options.catalog(...args):[customer,win];},
   history:async(...args)=>{calls.history.push(args);return options.history?options.history(...args):complete();},
+  insights:async(...args)=>{calls.insights.push(args);return options.insights?options.insights(...args):insightFixture(args[0],args[1],globalThis.__reportUI.access);},
   download:async(...args)=>{calls.download.push(args);return args[0].report.rows.length;},
-  hooks:{useState(initial){const i=index++;if(!(i in slots))slots[i]={value:typeof initial==='function'?initial():initial};return[slots[i].value,v=>{slots[i].value=typeof v==='function'?v(slots[i].value):v;dirty=true;}];},useRef(initial){const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i];},useEffect(fn,deps){const i=index++,old=slots[i];if(!old||changed(old.deps,deps)){const next={deps,cleanup:old?.cleanup};slots[i]=next;effects.push(()=>{next.cleanup?.();next.cleanup=fn();});}}}
+  hooks:{useState(initial){const i=index++;if(!(i in slots))slots[i]={value:typeof initial==='function'?initial():initial};return[slots[i].value,v=>{slots[i].value=typeof v==='function'?v(slots[i].value):v;dirty=true;}];},useRef(initial){const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i];},useMemo(fn,deps){const i=index++,old=slots[i];if(!old||changed(old.deps,deps))slots[i]={deps,value:fn()};return slots[i].value;},useEffect(fn,deps){const i=index++,old=slots[i];if(!old||changed(old.deps,deps)){const next={deps,cleanup:old?.cleanup};slots[i]=next;effects.push(()=>{next.cleanup?.();next.cleanup=fn();});}}}
  };
  const b=await bundle('src/pages/ReportsPage.tsx');
  function render(){index=0;dirty=false;tree=b.module.default();while(effects.length)effects.shift()();}
@@ -52,7 +69,7 @@ async function page(fn,options={}){
 }
 test('reports are restricted to current assignments; unassigned users never fetch a catalog',async()=>{
  await page(async h=>{assert.match(h.text,/Access denied/);assert.equal(h.calls.catalog.length,0);},{access:{...owner,is_owner:false,permissions:[]}});
- await page(async h=>{const select=nodes(h.tree).find(n=>n.type==='select');assert.match(text(select),/Customer accounts/);assert.doesNotMatch(text(select),/Wheel winnings/);},{access:{...owner,is_owner:false,permissions:['customers']}});
+ await page(async h=>{assert.match(h.text,/Customer accounts/);assert.doesNotMatch(h.text,/Wheel winnings/);assert.equal(h.calls.catalog.length,1);},{access:{...owner,is_owner:false,permissions:['customers']}});
 });
 test('one export click loads all history before downloading; double clicks do not create duplicate downloads',async()=>{
  const wait=deferred();let progress;
