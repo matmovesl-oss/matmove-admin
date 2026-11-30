@@ -53,6 +53,7 @@ const navItems = [
   { key: 'sports', name: 'Sports — eFootball', path: '/sports', icon: Trophy },
   { key: 'pricing', name: 'Vehicle Pricing', path: '/pricing', icon: Car },
   { key: 'kyc', name: 'KYC & Onboarding', path: '/kyc', icon: ShieldCheck },
+  { key: 'account-deletions', name: 'Account Deletion Requests', path: '/account-deletions', icon: ShieldAlert },
   { key: 'financials', name: 'Civitas Administrative', path: '/civitas', icon: Wallet },
   { key: 'financials', name: 'Financial & Wallets', path: '/financials', icon: Wallet },
   { key: 'financials', name: 'Loading Bonanza', path: '/loading-bonanza', icon: Percent },
@@ -88,7 +89,7 @@ const navSections = [
     key: 'customer-governance',
     name: 'Customers & KYC',
     icon: Users,
-    paths: ['/customers', '/kyc'],
+    paths: ['/customers', '/kyc', '/account-deletions'],
   },
   {
     key: 'admin-releases',
