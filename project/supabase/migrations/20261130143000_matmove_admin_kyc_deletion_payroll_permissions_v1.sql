@@ -26,7 +26,7 @@ AS $function$
            or exists (select 1 from jsonb_array_elements(p_permissions) e where e#>>'{}'='customers'))
       and (select count(distinct e) from jsonb_array_elements(p_permissions) e)=jsonb_array_length(p_permissions)
   end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.matmove_admin_set_staff_role(p_user_id uuid)
@@ -74,7 +74,7 @@ begin
 
   return true;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.matmove_admin_account_deletion_requests(p_action text DEFAULT 'list'::text, p_user_id uuid DEFAULT NULL::uuid, p_note text DEFAULT NULL::text)
