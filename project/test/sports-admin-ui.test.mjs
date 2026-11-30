@@ -79,7 +79,7 @@ test('Gala Admin roster no longer has a separate direct-add intake that bypasses
 test('Gala review exposes live MatMove account activity and still rechecks eligibility server-side', () => {
   const page = read('../src/pages/SportsPage.tsx');
   assert.match(page, /account_active:boolean/);
-  assert.match(page, /a\.account_active\?<Pill value="active"\/>/);
+  assert.match(page, /!a\.user_id\?<Pill value="not_linked"\/>:a\.account_active\?/);
   assert.match(page, /!a\.account_active/);
   assert.match(page, /matmove_sports_application_admin_action/);
 });
@@ -102,7 +102,34 @@ test('Sports Admin can start player registration directly from the Players roste
   assert.match(page, /Need to add a player\?/);
   assert.match(page, /onClick=\{\(\)=>setTab\('applications'\)\}/);
   assert.match(page, /MatMove Wallet ID \(SLE or USD\)/);
-  assert.match(page, /links the player's SLE wallet for competition prize records/);
+  assert.ok(page.includes('Wallet ID later from Sports → Players'));
   assert.match(page, /Submit player for approval/);
   assert.match(page, /matmove_sports_application_admin_action/);
+});
+
+
+test('Admin manual eFootball registration allows a missing MatMove wallet ID', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  assert.ok(page.includes('MatMove Wallet ID (SLE or USD) — Optional'));
+  assert.ok(page.includes('A wallet ID is optional, so you can register and approve a player now'));
+  assert.ok(page.includes('Wallet ID later from Sports → Players'));
+  assert.ok(page.includes('!!a.user_id&&(!a.account_active'));
+});
+
+test('Sports Players supports linking and explicitly verifying an account after registration', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  assert.ok(page.includes('walletLinkInputs'));
+  assert.ok(page.includes('walletLinkChecks'));
+  assert.ok(page.includes('I checked this player’s identity against their MatMove account and ID documents.'));
+  assert.ok(page.includes("action('link_player_wallet'"));
+  assert.ok(page.includes('Link & verify wallet'));
+  assert.ok(page.includes('p.identity_verified_at'));
+  assert.ok(page.includes('p.wallet_lookup||"Not linked yet"'));
+});
+
+test('Sports Winners explains that a champion waits for wallet and identity verification', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  assert.ok(page.includes('overall champion will not be announced until'));
+  assert.ok(page.includes('active unfrozen account'));
+  assert.ok(page.includes('confirm the Grand Final result'));
 });
