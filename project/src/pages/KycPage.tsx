@@ -136,7 +136,8 @@ export function KycPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | KycStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | KycStatus>('pending');
+  const [visibleCount, setVisibleCount] = useState(25);
   const [roleFilter, setRoleFilter] = useState<'all' | TargetRole>('all');
   const [selected, setSelected] = useState<KycSubmission | null>(null);
   const [decision, setDecision] = useState<KycDecision>('approved');
@@ -194,8 +195,11 @@ export function KycPage() {
         roleFilter === 'all' || submission.target_role === roleFilter;
 
       return matchesSearch && matchesStatus && matchesRole;
-    });
+    }).sort((a,b)=>new Date(b.submitted_at||b.created_at||0).getTime()-new Date(a.submitted_at||a.created_at||0).getTime());
   }, [submissions, search, statusFilter, roleFilter]);
+
+  useEffect(()=>{setVisibleCount(25);},[search,statusFilter,roleFilter]);
+  const visibleSubmissions=filteredSubmissions.slice(0,visibleCount);
 
   const openReview = (
     submission: KycSubmission,
@@ -304,8 +308,8 @@ export function KycPage() {
               }
               className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-indigo-500"
             >
-              <option value="all">All statuses</option>
               <option value="pending">Pending</option>
+              <option value="all">All statuses</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
               <option value="resubmission_required">Resubmission</option>
@@ -333,6 +337,16 @@ export function KycPage() {
             </button>
           </div>
         </div>
+
+        <div className="grid gap-3 sm:grid-cols-4">
+          {([
+            ['New submissions',submissions.filter(item=>item.status==='pending').length],
+            ['Approved',submissions.filter(item=>item.status==='approved').length],
+            ['Rejected',submissions.filter(item=>item.status==='rejected').length],
+            ['Needs resubmission',submissions.filter(item=>item.status==='resubmission_required').length]
+          ] as const).map(([label,value])=><div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{value}</p></div>)}
+        </div>
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-950">Review the latest submission for each customer. Open both sides of the ID separately, verify the selfie, and then record the decision. Private document links expire after five minutes.</div>
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
@@ -369,7 +383,7 @@ export function KycPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredSubmissions.map(submission => {
+                  visibleSubmissions.map(submission => {
                     const itemProfile = submission.profile;
                     const customerName = getCustomerName(itemProfile);
                     const phone =
@@ -413,7 +427,7 @@ export function KycPage() {
                             title={!submission.submission_id ? 'This user has not submitted verification yet.' : 'Review submitted verification'}
                             className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition"
                           >
-                            Review
+                            Open KYC review
                           </button>
                         </td>
                       </tr>
@@ -424,6 +438,7 @@ export function KycPage() {
             </table>
           </div>
         </div>
+        {filteredSubmissions.length>visibleSubmissions.length&&<div className="flex items-center justify-between rounded-xl border bg-white px-4 py-3"><p className="text-xs text-slate-500">Showing {visibleSubmissions.length} of {filteredSubmissions.length} matching submissions.</p><button type="button" onClick={()=>setVisibleCount(n=>Math.min(n+25,filteredSubmissions.length))} className="min-h-10 rounded-lg border px-4 py-2 text-xs font-bold text-slate-700">Load 25 more</button></div>}
 
         {selected && loadedStamp===stamp && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -431,7 +446,7 @@ export function KycPage() {
               <div className="flex items-start justify-between border-b border-gray-200 px-6 py-5 sticky top-0 bg-white z-10">
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">
-                    KYC Review
+                    KYC Review — {selected.submission_id?.slice(0,8) || 'Submission'}
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
                     {getCustomerName(profile)} ·{' '}
@@ -536,16 +551,19 @@ export function KycPage() {
                       title="ID Card — Front"
                       documentType="id_card_url"
                       userId={profile?.id}
+                      submissionId={selected.submission_id}
                     />
                     <DocumentCard
                       title="ID Card — Back"
                       documentType="id_card_back_url"
                       userId={profile?.id}
+                      submissionId={selected.submission_id}
                     />
                     <DocumentCard
                       title="Selfie"
                       documentType="selfie_url"
                       userId={profile?.id}
+                      submissionId={selected.submission_id}
                     />
 
                     {selected.target_role === 'driver' && (
@@ -553,6 +571,7 @@ export function KycPage() {
                         title="Driver License"
                         documentType="license_doc_url"
                         userId={profile?.id}
+                        submissionId={selected.submission_id}
                       />
                     )}
 
@@ -561,6 +580,7 @@ export function KycPage() {
                         title="Business Document"
                         documentType="business_doc_url"
                         userId={profile?.id}
+                        submissionId={selected.submission_id}
                       />
                     )}
                   </div>
