@@ -71,7 +71,7 @@ test('Gala Admin manual entry collects the complete player application and fixed
 
 test('Gala Admin roster no longer has a separate direct-add intake that bypasses the application record', () => {
   const page = read('../src/pages/SportsPage.tsx');
-  assert.match(page, /Approved Gala applications appear in this roster automatically/);
+  assert.match(page, /Need to add a player\?/);
   assert.doesNotMatch(page, /async function addPlayer/);
   assert.doesNotMatch(page, /onSubmit=\{addPlayer\}/);
 });
