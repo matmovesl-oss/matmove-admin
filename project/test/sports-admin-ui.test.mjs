@@ -102,7 +102,7 @@ test('Sports Admin can start player registration directly from the Players roste
   assert.match(page, /Need to add a player\?/);
   assert.match(page, /onClick=\{\(\)=>setTab\('applications'\)\}/);
   assert.match(page, /MatMove Wallet ID \(SLE or USD\)/);
-  assert.match(page, /links the player's SLE wallet for competition prize records/);
+  assert.ok(page.includes('wallet ID later from Sports → Players'));
   assert.match(page, /Submit player for approval/);
   assert.match(page, /matmove_sports_application_admin_action/);
 });
