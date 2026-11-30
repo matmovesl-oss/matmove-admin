@@ -61,7 +61,7 @@ test('Gala applications use one Sports-admin review queue for landing submission
 
 test('Gala Admin manual entry collects the complete player application and fixed country', () => {
   const page = read('../src/pages/SportsPage.tsx');
-  for (const value of ['MatMove SLE Wallet ID','Legal name','Country','Sierra Leone','Contact phone','WhatsApp number','Email address','eFootball User ID','eFootball team name']) {
+  for (const value of ['MatMove Wallet ID (SLE or USD)','Legal name','Country','Sierra Leone','Contact phone','WhatsApp number','Email address','eFootball User ID','eFootball team name']) {
     assert.ok(page.includes(value), 'Missing Admin application field: ' + value);
   }
   assert.match(page, /galaRegistrationOpen/);
@@ -71,7 +71,7 @@ test('Gala Admin manual entry collects the complete player application and fixed
 
 test('Gala Admin roster no longer has a separate direct-add intake that bypasses the application record', () => {
   const page = read('../src/pages/SportsPage.tsx');
-  assert.match(page, /Approved Gala applications appear in this roster automatically/);
+  assert.match(page, /Need to add a player\?/);
   assert.doesNotMatch(page, /async function addPlayer/);
   assert.doesNotMatch(page, /onSubmit=\{addPlayer\}/);
 });
@@ -94,4 +94,15 @@ test('Sports Admin explains when competitions appear and disappear from the cust
   assert.match(page, /Draft, completed and cancelled competitions are not shown/);
   assert.match(page, /Visible on customer landing page/);
   assert.match(page, /Hidden from customer landing page/);
+});
+
+
+test('Sports Admin can start player registration directly from the Players roster and accept either wallet currency ID', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  assert.match(page, /Need to add a player\?/);
+  assert.match(page, /onClick=\{\(\)=>setTab\('applications'\)\}/);
+  assert.match(page, /MatMove Wallet ID \(SLE or USD\)/);
+  assert.match(page, /links the player's SLE wallet for competition prize records/);
+  assert.match(page, /Submit player for approval/);
+  assert.match(page, /matmove_sports_application_admin_action/);
 });
