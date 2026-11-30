@@ -268,7 +268,6 @@ export function createHandler(
       }
 
       let reference = profile[documentType];
-      let exactSubmissionDocument = false;
 
       // The review queue sends its selected submission ID. Use only documents
       // belonging to that exact submission so an older profile reference cannot
@@ -301,7 +300,6 @@ export function createHandler(
         if (exactDocumentsError) throw fail(502, 'Unable to load the selected submission document.');
         if (exactDocuments?.[0]?.storage_path) {
           reference = exactDocuments[0].storage_path;
-          exactSubmissionDocument = true;
         }
       }
 
