@@ -2,7 +2,7 @@
 
 
 import {adminFetch} from '@/lib/adminFetch';
-import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import {useAdminAccess,canAccess} from '@/lib/adminAccess';
 import { supabase } from '../lib/supabase';
 import AdminLayout from '@/components/AdminLayout';
@@ -137,13 +137,21 @@ export function KycPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | KycStatus>('pending');
-  const [visibleCount, setVisibleCount] = useState(25);
+  const [totalCount,setTotalCount] = useState(0);
+  const [statusCounts,setStatusCounts] = useState<Record<string,number>>({});
+  const [hasMore,setHasMore] = useState(false);
+  const [debouncedSearch,setDebouncedSearch] = useState(search);
   const [roleFilter, setRoleFilter] = useState<'all' | TargetRole>('all');
   const [selected, setSelected] = useState<KycSubmission | null>(null);
   const [decision, setDecision] = useState<KycDecision>('approved');
   const [reason, setReason] = useState('');
 
-  const loadSubmissions = useCallback(async (silent = false) => {
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>setDebouncedSearch(search),300);
+    return()=>window.clearTimeout(timer);
+  },[search]);
+
+  const loadSubmissions = useCallback(async (silent = false, offset = 0, append = false) => {
     if(!allowed)return;
     const token=++generation.current;
     const valid=()=>mounted.current&&current.current===stamp&&token===generation.current;
@@ -151,55 +159,46 @@ export function KycPage() {
     setLoadError('');setLoadedStamp(stamp);
 
     try {
-      if (!supabase) {
-        throw new Error('Supabase is not configured.');
+      if (!supabase) throw new Error('Supabase is not configured.');
+      const {data,error:queryError}=await supabase.rpc('matmove_admin_kyc_queue_page',{
+        p_status:statusFilter,
+        p_role:roleFilter,
+        p_search:debouncedSearch.trim(),
+        p_limit:25,
+        p_offset:offset
+      });
+      if(queryError)throw queryError;
+      if(!Array.isArray(data?.rows))throw new Error('KYC queue response is invalid.');
+      const normalized=data.rows as KycSubmission[];
+      if(valid()){
+        setSubmissions(previous=>append?[...previous,...normalized]:normalized);
+        setTotalCount(Number(data.total_count)||0);
+        setStatusCounts(data.status_counts&&typeof data.status_counts==='object'?data.status_counts:{});
+        setHasMore(data.has_more===true);
       }
-
-      const {data, error: queryError} = await supabase.rpc('matmove_admin_kyc_queue');
-      if (queryError) throw queryError;
-      if (!Array.isArray(data)) throw new Error('KYC queue response is invalid.');
-      const normalized = data as KycSubmission[];
-      if(valid())setSubmissions(normalized);
-    } catch (err: any) {
-      if(valid())setLoadError(err?.message || 'Unable to load KYC submissions.');
-    } finally {
+    }catch(err){
+      if(valid())setLoadError(err instanceof Error?err.message:'Unable to load KYC submissions.');
+    }finally{
       if(valid())setLoading(false);
     }
-  },[stamp,allowed]);
+  },[stamp,allowed,statusFilter,roleFilter,debouncedSearch]);
 
-  useEffect(() => {
-    mounted.current=true;setSubmissions([]);setSelected(null);setError(null);setActionLoading(false);
+  useEffect(()=>{
+    mounted.current=true;
+    setSubmissions([]);
+    setSelected(null);
+    setError(null);
+    setActionLoading(false);
+    setTotalCount(0);
+    setStatusCounts({});
+    setHasMore(false);
     void loadSubmissions();
     return()=>{mounted.current=false;generation.current++;};
-  }, [loadSubmissions]);
+  },[loadSubmissions]);
 
-  const filteredSubmissions = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const filteredSubmissions=submissions;
+  const visibleSubmissions=submissions;
 
-    return submissions.filter(submission => {
-      const profile = submission.profile;
-      const name = getCustomerName(profile).toLowerCase();
-      const phone = profile?.phone || profile?.phone_number || '';
-      const email = profile?.email || '';
-
-      const matchesSearch =
-        !query ||
-        name.includes(query) ||
-        phone.toLowerCase().includes(query) ||
-        email.toLowerCase().includes(query);
-
-      const matchesStatus =
-        statusFilter === 'all' || submission.status === statusFilter;
-
-      const matchesRole =
-        roleFilter === 'all' || submission.target_role === roleFilter;
-
-      return matchesSearch && matchesStatus && matchesRole;
-    }).sort((a,b)=>new Date(b.submitted_at||b.created_at||0).getTime()-new Date(a.submitted_at||a.created_at||0).getTime());
-  }, [submissions, search, statusFilter, roleFilter]);
-
-  useEffect(()=>{setVisibleCount(25);},[search,statusFilter,roleFilter]);
-  const visibleSubmissions=filteredSubmissions.slice(0,visibleCount);
 
   const openReview = (
     submission: KycSubmission,
@@ -340,10 +339,10 @@ export function KycPage() {
 
         <div className="grid gap-3 sm:grid-cols-4">
           {([
-            ['New submissions',submissions.filter(item=>item.status==='pending').length],
-            ['Approved',submissions.filter(item=>item.status==='approved').length],
-            ['Rejected',submissions.filter(item=>item.status==='rejected').length],
-            ['Needs resubmission',submissions.filter(item=>item.status==='resubmission_required').length]
+            ['New submissions',statusCounts.pending||0],
+            ['Approved',statusCounts.approved||0],
+            ['Rejected',statusCounts.rejected||0],
+            ['Needs resubmission',statusCounts.resubmission_required||0]
           ] as const).map(([label,value])=><div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{value}</p></div>)}
         </div>
         <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm text-indigo-950">Review the latest submission for each customer. Open both sides of the ID separately, verify the selfie, and then record the decision. Private document links expire after five minutes.</div>
@@ -373,7 +372,7 @@ export function KycPage() {
                   </tr>
                 ) : loadError ? (
                   <tr><td colSpan={5} className="p-6"><p role="alert">{loadError}</p><button type="button" onClick={()=>void loadSubmissions()} className="mt-3 min-h-11 font-bold underline">Retry KYC submissions</button></td></tr>
-                ) : filteredSubmissions.length === 0 ? (
+                ) : totalCount === 0 ? (
                   <tr>
                     <td
                       colSpan={5}
@@ -438,7 +437,7 @@ export function KycPage() {
             </table>
           </div>
         </div>
-        {filteredSubmissions.length>visibleSubmissions.length&&<div className="flex items-center justify-between rounded-xl border bg-white px-4 py-3"><p className="text-xs text-slate-500">Showing {visibleSubmissions.length} of {filteredSubmissions.length} matching submissions.</p><button type="button" onClick={()=>setVisibleCount(n=>Math.min(n+25,filteredSubmissions.length))} className="min-h-10 rounded-lg border px-4 py-2 text-xs font-bold text-slate-700">Load 25 more</button></div>}
+        <div className="flex items-center justify-between rounded-xl border bg-white px-4 py-3"><p className="text-xs text-slate-500">Showing {visibleSubmissions.length} of {totalCount} matching submissions.</p>{hasMore&&<button type="button" disabled={loading} onClick={()=>void loadSubmissions(true,submissions.length,true)} className="min-h-10 rounded-lg border px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">{loading?'Loading…':'Load 25 more'}</button>}</div>
 
         {selected && loadedStamp===stamp && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
