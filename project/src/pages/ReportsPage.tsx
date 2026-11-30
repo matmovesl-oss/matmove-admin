@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {
  Activity,BarChart3,CalendarDays,Car,CheckCircle2,ChevronRight,Clock3,Database,
  Download,FileSpreadsheet,Filter,RefreshCw,Search,ShieldCheck,ShoppingBag,TrendingUp,Users,Wallet,X
@@ -65,7 +65,7 @@ function ChartPanel({title,subtitle,points,series,unit='count'}:{
   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-2">
    {series.map(item=><span key={item.key} className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600"><span className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:item.color}}/>{item.label}</span>)}
   </div>
-  <div className="mt-3 flex justify-between text-[10px] font-medium text-slate-400"><span>{points[0]?dateLabel(points[0].date):''}</span><span>{points[Math.floor(points.length/2)]?dateLabel(points[Math.floor(points.length/2)].date):''}</span><span>{points.at(-1)?dateLabel(points.at(-1)!.date):''}</span></div>
+  <div className="mt-3 flex justify-between text-[10px] font-medium text-slate-400"><span>{points[0]?dateLabel(points[0].date):''}</span><span>{points[Math.floor(points.length/2)]?dateLabel(points[Math.floor(points.length/2)].date):''}</span><span>{points[points.length-1]?dateLabel(points[points.length-1].date):''}</span></div>
  </article>;
 }
 function formatPeriodDate(value:string,length:number){
@@ -91,7 +91,7 @@ function BookingBars({points}:{points:NonNullable<ReportInsights['trends']['book
    })}
   </div>
   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-slate-600"><span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-sm bg-emerald-500"/>Completed</span><span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-sm bg-rose-400"/>Cancelled</span><span className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-sm bg-slate-200"/>Other / pending</span></div>
-  <div className="mt-3 flex justify-between text-[10px] font-medium text-slate-400"><span>{points[0]?formatPeriodDate(points[0].date,points.length):''}</span><span>{points.at(-1)?formatPeriodDate(points.at(-1)!.date,points.length):''}</span></div>
+  <div className="mt-3 flex justify-between text-[10px] font-medium text-slate-400"><span>{points[0]?formatPeriodDate(points[0].date,points.length):''}</span><span>{points[points.length-1]?formatPeriodDate(points[points.length-1].date,points.length):''}</span></div>
  </article>;
 }
 function RankingCard({title,subtitle,rows,valueKey,countKey}:{title:string;subtitle:string;rows:NonNullable<ReportInsights['leaderboards']['customers']>;valueKey:'turnover_minor'|'earnings_minor'|'sales_minor';countKey:'transactions'|'completed_trips'|'completed_orders'}){
@@ -113,7 +113,7 @@ function RankingCard({title,subtitle,rows,valueKey,countKey}:{title:string;subti
   </div>}
  </article>;
 }
-function MetricCard({title,value,note,icon,accent}:{title:string;value:string;note:string;icon:React.ReactNode;accent:string}){
+function MetricCard({title,value,note,icon,accent}:{title:string;value:string;note:string;icon:ReactNode;accent:string}){
  return <article className="min-w-0 rounded-2xl border border-white/90 bg-white/85 p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
   <div className="flex items-start justify-between gap-3"><span className="text-xs font-bold uppercase tracking-[.12em] text-slate-500">{title}</span><span className={'grid h-9 w-9 place-items-center rounded-xl '+accent}>{icon}</span></div>
   <p className="mt-4 break-words text-[clamp(1.2rem,2vw,1.7rem)] font-black tracking-tight text-slate-900 tabular-nums">{value}</p>
@@ -225,7 +225,7 @@ export default function ReportsPage(){
      {financial&&<MetricCard title="MatMove platform fees" value={money(metrics.platformFeesMinor)} note="Recorded platform fees only; this is not net profit or escrow balance." icon={<Wallet size={18}/>} accent="bg-sky-50 text-sky-700"/>}
      {financial&&<MetricCard title="Driver earnings" value={money(metrics.driverEarningsMinor)} note="Recorded driver share from released digital rides and settled cash rides." icon={<Car size={18}/>} accent="bg-violet-50 text-violet-700"/>}
      {financial&&transactionAccess&&<MetricCard title="Merchant product sales" value={money(metrics.merchantSalesMinor)} note="Completed product value; delivery and platform fees are shown separately." icon={<ShoppingBag size={18}/>} accent="bg-amber-50 text-amber-700"/>}
-     {dispatchAccess&&<MetricCard title="Confirmed ride settlements" value={count(metrics.completedRides)} note="Released digital and settled cash ride payments in the selected period." icon={<CheckCircle2 size={18}/>} accent="bg-teal-50 text-teal-700"/>}
+     {financial&&dispatchAccess&&<MetricCard title="Confirmed ride settlements" value={count(metrics.completedRides)} note="Released digital and settled cash ride payments in the selected period." icon={<CheckCircle2 size={18}/>} accent="bg-teal-50 text-teal-700"/>}
      {customerAccess&&financial&&<MetricCard title="Active customers" value={count(metrics.activeCustomers)} note="Unique customers with confirmed paid activity in this period." icon={<Users size={18}/>} accent="bg-blue-50 text-blue-700"/>}
      {customerAccess&&<MetricCard title="New customer accounts" value={count(metrics.newCustomers)} note="New rider, driver and merchant profiles registered in this period." icon={<Users size={18}/>} accent="bg-cyan-50 text-cyan-700"/>}
      {financial&&<MetricCard title="Completed financial activity" value={count(metrics.activityCount)} note="Released rides, settled cash rides and completed merchant checkouts." icon={<Activity size={18}/>} accent="bg-indigo-50 text-indigo-700"/>}
@@ -263,7 +263,7 @@ export default function ReportsPage(){
      <button type="button" disabled={!selectedReport||!selectedReport.available||busy||loading} onClick={()=>void exportHistory()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"><Download size={16}/>{busy?'Preparing export…':'Export complete CSV'}</button>
      {busy&&<button type="button" onClick={cancel} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700"><X size={16}/>Cancel</button>}
     </div>
-    {busy&&<div className="px-4 pb-4 sm:px-5"><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-sky-500 transition-all" style={{width:Math.min(100,progress>0?Math.max(5,progress%100):5)+'%'}}/></div><p role="status" aria-live="polite" className="mt-2 text-xs font-semibold text-sky-700">{progress.toLocaleString()} records loaded. Waiting for all remaining pages…</p></div>}
+    {busy&&<div className="px-4 pb-4 sm:px-5"><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full animate-pulse rounded-full bg-gradient-to-r from-emerald-600 to-sky-500 transition-all" style={{width:'58%'}}/></div><p role="status" aria-live="polite" className="mt-2 text-xs font-semibold text-sky-700">{progress.toLocaleString()} records loaded. Waiting for all remaining pages…</p></div>}
     {error&&<p role="alert" className="mx-4 mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 sm:mx-5">{error} No incomplete CSV was downloaded. Retry the complete export.</p>}
     {notice&&<p role="status" className="mx-4 mb-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700 sm:mx-5">{notice}</p>}
    </section>
