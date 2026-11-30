@@ -145,3 +145,17 @@ test('Match Result selector explains bracket readiness and only enables scoreabl
   assert.match(page, /disabled=\{busy\|\|!resultMatches\.length\|\|!result\.match_id\}/);
   assert.ok(page.includes('MatMove Wallet ID (SLE or USD) — Optional'));
 });
+
+test('Sports Players can view, edit and save the full Gala registration details through the protected backend RPC', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  assert.match(page, /applicationByPlayerId/);
+  assert.match(page, /Edit player info/);
+  assert.match(page, /Edit player registration details/);
+  assert.match(page, /supabase\.rpc\('matmove_sports_update_player_details'/);
+  for (const field of ['Legal name','Contact phone','WhatsApp number','Email address','eFootball User ID','eFootball team name','Country']) {
+    assert.ok(page.includes(field), 'Missing player editor field: ' + field);
+  }
+  assert.match(page, /Player details saved to the Sports record/);
+  assert.match(page, /identity_verification_reset/);
+  assert.match(page, /The player’s main MatMove account profile is not changed/);
+});
