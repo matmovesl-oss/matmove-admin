@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canAdminAccess,homeFor,validPermissions} from '../shared/admin-permissions.js';
+import {canAdminAccess,homeFor,validPermissions,PERMISSION_KEYS} from '../shared/admin-permissions.js';
 import {requireAdmin} from '../server/admin-auth.js';
 import {createHandler} from '../api/admin-staff.js';
 const id='33333333-3333-4333-8333-333333333333',ownerId='44444444-4444-4444-8444-444444444444';
@@ -81,7 +81,6 @@ test('Only the owner can revoke another active Admin member’s device sessions'
 
 
 test('account-deletion review and Payroll conversion are distinct scoped assignments', () => {
- const {PERMISSION_KEYS}=require('../shared/admin-permissions.js');
  assert.ok(PERMISSION_KEYS.includes('account-deletions'));
  assert.ok(PERMISSION_KEYS.includes('customers.payroll_conversion'));
  assert.deepEqual(validPermissions(['account-deletions']),['account-deletions']);
