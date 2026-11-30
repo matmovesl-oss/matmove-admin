@@ -261,7 +261,7 @@ export default function ReportsPage(){
     <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
      <div className="mr-auto flex items-center gap-2 text-xs text-slate-500"><Database size={15}/>Complete paginated history · CSV export</div>
      <button type="button" disabled={!selectedReport||!selectedReport.available||busy||loading} onClick={()=>void exportHistory()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"><Download size={16}/>{busy?'Preparing export…':'Export complete CSV'}</button>
-     {busy&&<button type="button" onClick={cancel} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700"><X size={16}/>Cancel</button>}
+     {busy&&<button type="button" onClick={cancel} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700"><X size={16}/>Cancel export</button>}
     </div>
     {busy&&<div className="px-4 pb-4 sm:px-5"><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full animate-pulse rounded-full bg-gradient-to-r from-emerald-600 to-sky-500 transition-all" style={{width:'58%'}}/></div><p role="status" aria-live="polite" className="mt-2 text-xs font-semibold text-sky-700">{progress.toLocaleString()} records loaded. Waiting for all remaining pages…</p></div>}
     {error&&<p role="alert" className="mx-4 mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 sm:mx-5">{error} No complete CSV was downloaded. Retry the complete export.</p>}
