@@ -34,7 +34,7 @@ test('KYC server queue returns only real submissions for stable pages', async ()
 });
 
 test('submitted profile status is treated as Pending in the server filter and totals', async () => {
-  const migration = await read('../supabase/migrations/20261130142400_matmove_admin_kyc_submitted_pending_filter_v1.sql');
+  const migration = await read('../supabase/migrations/20261130143622_matmove_admin_kyc_submitted_pending_filter_v1.sql');
   assert.ok(migration.includes("case when p.kyc_status::text='submitted' then 'pending'"));
 });
 test('KYC images resolve from the exact submission and can be viewed alone in a private viewer', async () => {
