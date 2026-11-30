@@ -78,3 +78,20 @@ test('Only the owner can revoke another active Admin member’s device sessions'
  assert.equal(deniedRes.code,403);
  assert.equal(calls.length,1);
 });
+
+
+test('account-deletion review and Payroll conversion are distinct scoped assignments', () => {
+ const {PERMISSION_KEYS}=require('../shared/admin-permissions.js');
+ assert.ok(PERMISSION_KEYS.includes('account-deletions'));
+ assert.ok(PERMISSION_KEYS.includes('customers.payroll_conversion'));
+ assert.deepEqual(validPermissions(['account-deletions']),['account-deletions']);
+ assert.deepEqual(validPermissions(['customers','customers.payroll_conversion']),['customers','customers.payroll_conversion']);
+ assert.throws(()=>validPermissions(['customers.payroll_conversion']),/Customer Governance/);
+ const customerOnly={id,is_active:true,is_owner:false,permissions:['customers']};
+ const payrollAllowed={...customerOnly,permissions:['customers','customers.payroll_conversion']};
+ const deletionReviewer={...customerOnly,permissions:['account-deletions']};
+ assert.equal(canAdminAccess(customerOnly,'customers.payroll_conversion'),false);
+ assert.equal(canAdminAccess(payrollAllowed,'customers.payroll_conversion'),true);
+ assert.equal(canAdminAccess(deletionReviewer,'account-deletions'),true);
+ assert.equal(canAdminAccess(deletionReviewer,'customers'),false);
+});
