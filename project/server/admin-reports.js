@@ -57,7 +57,7 @@ function insightRows(value, userId, period, access) {
  }
  if((customerAccess?value.metrics.activeCustomers===null:value.metrics.activeCustomers!==null)||
   (canAdminAccess(access,'customers')?value.metrics.newCustomers===null:value.metrics.newCustomers!==null)||
-  (canAdminAccess(access,'dispatch')?value.metrics.completedRides===null:value.metrics.completedRides!==null)||
+  (financial&&canAdminAccess(access,'dispatch')?value.metrics.completedRides===null:value.metrics.completedRides!==null)||
   (merchantAccess?(value.metrics.merchantSalesMinor===null||value.metrics.merchantOrders===null):(value.metrics.merchantSalesMinor!==null||value.metrics.merchantOrders!==null))) {
   throw failure(503,'Analytics permissions were not confirmed.');
  }
