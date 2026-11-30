@@ -1,3 +1,4 @@
+import {canAdminAccess} from '../shared/admin-permissions.js';
 import test from 'node:test';import assert from 'node:assert/strict';import{build}from'esbuild';import{mkdtemp,readFile,rm}from'node:fs/promises';import{join}from'node:path';import{pathToFileURL}from'node:url';
 const text=n=>n==null||typeof n==='boolean'?'':typeof n!=='object'?String(n):Array.isArray(n)?n.map(text).join(''):text(n.props?.children);
 test('sidebar owner access comes from current verified grants, never the owner email address',async()=>{
@@ -9,8 +10,13 @@ test('sidebar owner access comes from current verified grants, never the owner e
   assert.doesNotMatch(render(base),/MAIN SUPER ADMIN|Administrative Payroll|Customer Refunds|Civitas Administrative/);
   assert.match(render({...base,email:'other@example.invalid',is_owner:true}),/MAIN SUPER ADMIN/);
   assert.doesNotMatch(render({...base,is_owner:true,is_active:false}),/MAIN SUPER ADMIN|Administrative Payroll/);
-  assert.match(render({...base,permissions:['special']}),/Administrative Payroll/);
-  assert.doesNotMatch(render({...base,permissions:['financials']}),/Administrative Payroll/);
+  // Navigation groups are collapsed by default, so verify the underlying
+  // permission decision rather than requiring a child label to be visible.
+  assert.equal(canAdminAccess({...base,is_owner:true},'special'),true);
+  assert.equal(canAdminAccess({...base,permissions:['special']},'special'),true);
+  assert.equal(canAdminAccess({...base,permissions:['financials']},'special'),false);
+  const layout=await readFile('src/components/AdminLayout.tsx','utf8');
+  assert.match(layout,/name: 'Administrative Payroll'/);
   const source=await readFile('src/App.tsx','utf8');assert.doesNotMatch(source,/SUPER_ADMIN_EMAIL|isSuperAdmin|is_owner:\s*true/);
   for(const route of ['travel','events','civitas','payroll','special','notifications','reports'])assert.ok(source.includes(`path="/${route}"`));
  }finally{await rm(dir,{recursive:true,force:true});delete globalThis.__ownerAccess;}
