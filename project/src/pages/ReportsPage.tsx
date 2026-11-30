@@ -194,7 +194,7 @@ export default function ReportsPage(){
    if(!valid())return;
    const total=await exportCompleteCsv({userId:identity,section:chosen.permission,filename:'matmove-'+chosen.id,report:result,signal:controller.signal,isCurrent:valid});
    if(!valid())return;
-   setCompleted(result);setNotice('CSV download started: '+total.toLocaleString()+' records. '+(result.source==='gateway'?'All Monime pages loaded successfully.':'All database pages loaded successfully.'));
+   setCompleted(result);setNotice('Export started: '+total.toLocaleString()+' records. '+(result.source==='gateway'?'All Monime pages loaded successfully.':'All database pages loaded successfully.'));
   }catch(e){if(valid())setError(message(e));}
   finally{if(valid()){locked.current=false;setBusy(false);}}
  }
