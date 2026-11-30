@@ -149,5 +149,4 @@ begin
     'requestId', request_row.id
   );
 end;
-$function$
-;
+$function$;
