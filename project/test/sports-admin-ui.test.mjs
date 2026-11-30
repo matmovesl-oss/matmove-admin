@@ -61,7 +61,7 @@ test('Gala applications use one Sports-admin review queue for landing submission
 
 test('Gala Admin manual entry collects the complete player application and fixed country', () => {
   const page = read('../src/pages/SportsPage.tsx');
-  for (const value of ['MatMove SLE Wallet ID','Legal name','Country','Sierra Leone','Contact phone','WhatsApp number','Email address','eFootball User ID','eFootball team name']) {
+  for (const value of ['MatMove Wallet ID (SLE or USD)','Legal name','Country','Sierra Leone','Contact phone','WhatsApp number','Email address','eFootball User ID','eFootball team name']) {
     assert.ok(page.includes(value), 'Missing Admin application field: ' + value);
   }
   assert.match(page, /galaRegistrationOpen/);
