@@ -33,6 +33,10 @@ test('KYC server queue returns only real submissions for stable pages', async ()
   assert.equal((submissionsOnly.match(/s\.id IS NOT NULL/g)||[]).length,3);
 });
 
+test('submitted profile status is treated as Pending in the server filter and totals', async () => {
+  const migration = await read('../supabase/migrations/20261130142400_matmove_admin_kyc_submitted_pending_filter_v1.sql');
+  assert.ok(migration.includes("case when p.kyc_status::text='submitted' then 'pending'"));
+});
 test('KYC images resolve from the exact submission and can be viewed alone in a private viewer', async () => {
   const page = await read('../src/pages/KycPage.tsx');
   const api = await read('../api/admin-kyc-document.js');
