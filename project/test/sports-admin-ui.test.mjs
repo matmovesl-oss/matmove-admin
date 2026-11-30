@@ -95,3 +95,14 @@ test('Sports Admin explains when competitions appear and disappear from the cust
   assert.match(page, /Visible on customer landing page/);
   assert.match(page, /Hidden from customer landing page/);
 });
+
+
+test('Sports Admin can start player registration directly from the Players roster and accept either wallet currency ID', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  assert.match(page, /Need to add a player\?/);
+  assert.match(page, /onClick=\{\(\)=>setTab\('applications'\)\}/);
+  assert.match(page, /MatMove Wallet ID \(SLE or USD\)/);
+  assert.match(page, /links the player's SLE wallet for competition prize records/);
+  assert.match(page, /Submit player for approval/);
+  assert.match(page, /matmove_sports_application_admin_action/);
+});
