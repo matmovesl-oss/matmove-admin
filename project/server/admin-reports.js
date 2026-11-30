@@ -37,10 +37,9 @@ function catalogRows(value){
  !Array.isArray(r.columns)||!r.columns.length||r.columns.some(c=>typeof c!=='string'||!fields.test(c))||typeof r.available!=='boolean'))throw failure(503,'Report catalog was not confirmed.');
  return value;
 }
-export 
 function insightRows(value, userId, period, access) {
  const count=v=>typeof v==='string'&&/^[0-9]+$/.test(v);
- const date=v=>typeof v==='string'&&/^\d{4}-\\d{2}-\\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'));
+ const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'));
  const array=(items,length,check)=>Array.isArray(items)&&items.length===length&&items.every(check);
  const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
  const financial=canAdminAccess(access,'financials');
@@ -83,7 +82,7 @@ function insightRows(value, userId, period, access) {
  return value;
 }
 
-function createReportHandler({authorize=requireAdmin,env=process.env,now=()=>Date.now(),fetcher=fetch}={}){
+export function createReportHandler({authorize=requireAdmin,env=process.env,now=()=>Date.now(),fetcher=fetch}={}){
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   try{
