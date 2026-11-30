@@ -7,9 +7,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('KYC review queue is database paginated and defaults to new submissions', async () => {
   const page = await read('../src/pages/KycPage.tsx');
-  const migration = await read('../supabase/migrations/20261130141941_matmove_admin_kyc_queue_pagination_v1.sql').catch(() =>
-    read('../supabase/migrations/20261130150000_matmove_admin_kyc_queue_pagination_v1.sql')
-  );
+  const migration = await read('../supabase/migrations/20261130141941_matmove_admin_kyc_queue_pagination_v1.sql');
   assert.match(page, /matmove_admin_kyc_queue_page/);
   assert.match(page, /p_limit:25/);
   assert.match(page, /p_offset:offset/);
@@ -19,6 +17,20 @@ test('KYC review queue is database paginated and defaults to new submissions', a
   assert.match(migration, /public\.matmove_admin_any\(ARRAY\['kyc'\]::text\[\]\)/);
   assert.match(migration, /LIMIT v_limit OFFSET v_offset/);
   assert.match(migration, /'status_counts'/);
+});
+
+test('database permissions keep deletion review and payroll conversion separate', async () => {
+  const accessMigration = await read('../supabase/migrations/20261130141524_matmove_admin_kyc_deletion_payroll_permissions_v1.sql');
+  assert.match(accessMigration, /'account-deletions'/);
+  assert.match(accessMigration, /'customers\\.payroll_conversion'/);
+  assert.match(accessMigration, /matmove_admin_can\\('customers\\.payroll_conversion'\\)/);
+  assert.match(accessMigration, /matmove_admin_can\\('account-deletions'\\)/);
+  assert.match(accessMigration, /jsonb_array_length\\(p_permissions\\) between 1 and 30/);
+});
+
+test('KYC server queue returns only real submissions for stable pages', async () => {
+  const submissionsOnly = await read('../supabase/migrations/20261130142146_matmove_admin_kyc_queue_submissions_only_v1.sql');
+  assert.equal((submissionsOnly.match(/s\\.id IS NOT NULL/g)||[]).length,3);
 });
 
 test('KYC images resolve from the exact submission and can be viewed alone in a private viewer', async () => {
