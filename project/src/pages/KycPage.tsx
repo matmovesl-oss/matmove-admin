@@ -63,6 +63,8 @@ type KycSubmission = {
   rejection_reason: string | null;
   submitted_at: string | null;
   created_at: string | null;
+  review_version: number;
+  details: Record<string, unknown> | null;
   profile: Profile | null;
 };
 
@@ -259,7 +261,7 @@ export function KycPage() {
       const {data, error: updateError} = await supabase.rpc('matmove_review_customer_kyc', {
         p_profile: selected.profile_id,
         p_submission: selected.submission_id,
-        p_expected_version: selected.profile?.kyc_review_version ?? 0,
+        p_expected_version: selected.review_version ?? 0,
         p_decision: decision,
         p_reason: decision === 'approved' ? '' : reason.trim()
       });
@@ -276,6 +278,7 @@ export function KycPage() {
   };
 
   const profile = selected?.profile ?? null;
+  const applicationDetails = selected?.details ?? {};
 
   if(!allowed)return <AdminLayout title="KYC Review"><p role="alert" className="p-6">Access denied.</p></AdminLayout>;
 
@@ -515,15 +518,15 @@ export function KycPage() {
                     <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 p-4 md:grid-cols-3 bg-slate-50">
                       <Info
                         label="Vehicle type"
-                        value={profile?.vehicle_type || '—'}
+                        value={String(applicationDetails.vehicleType || profile?.vehicle_type || '—')}
                       />
                       <Info
                         label="Plate number"
-                        value={profile?.plate_number || '—'}
+                        value={String(applicationDetails.plateNumber || profile?.plate_number || '—')}
                       />
                       <Info
                         label="Driver license"
-                        value={profile?.driver_license_no || '—'}
+                        value={String(applicationDetails.driverLicenseNumber || profile?.driver_license_no || '—')}
                       />
                     </div>
                   </section>
@@ -537,13 +540,15 @@ export function KycPage() {
                     <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 p-4 md:grid-cols-3 bg-slate-50">
                       <Info
                         label="Business name"
-                        value={profile?.business_name || '—'}
+                        value={String(applicationDetails.businessName || profile?.business_name || '—')}
                       />
                       <Info
                         label="Business type"
-                        value={profile?.business_type || '—'}
+                        value={String(applicationDetails.businessType || profile?.business_type || '—')}
                       />
-                      <Info label="Tax ID" value={profile?.tax_id || '—'} />
+                      <Info label="Business registration number" value={String(applicationDetails.businessRegNumber || profile?.tax_id || '—')} />
+                      <Info label="Business address" value={String(applicationDetails.businessAddress || '—')} />
+                      <Info label="Authorised representative" value={String(applicationDetails.authRepName || '—')} />
                     </div>
                   </section>
                 )}
