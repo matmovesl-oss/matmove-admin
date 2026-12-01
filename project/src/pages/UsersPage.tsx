@@ -14,6 +14,12 @@ import {
   Briefcase
 } from 'lucide-react';
 
+function activeRoleKycStatus(user:any):string {
+  return user?.roleMemberships?.find((membership:any)=>membership.role===(user.activeRole||user.role))?.kycStatus
+    || user?.kyc_status
+    || 'not_started';
+}
+
 function Info({
   label,
   value,
@@ -121,7 +127,7 @@ export default function UsersPage() {
         {label:'All roles',value:(row:any)=>(row.roleMemberships||[]).map((membership:any)=>membership.role+': '+membership.kycStatus).join('; ')},
         {label:'Email',value:(row:any)=>row.email},
         {label:'Phone',value:(row:any)=>row.phone||row.phone_number},
-        {label:'KYC status',value:(row:any)=>row.kyc_status},
+        {label:'Active role KYC status',value:(row:any)=>activeRoleKycStatus(row)},
         {label:'Created at',value:(row:any)=>row.created_at},
       ]});
       setExportNotice(`Downloaded ${count} displayed records.`);
@@ -294,7 +300,7 @@ export default function UsersPage() {
                     </td>
 
                     <td className="px-6 py-4">
-                      {user.kyc_status === 'approved' ? (
+                      {activeRoleKycStatus(user) === 'approved' ? (
                         <span className="flex items-center gap-1 text-xs font-bold text-emerald-600">
                           <CheckCircle2 size={16} />
                           Approved
@@ -302,7 +308,7 @@ export default function UsersPage() {
                       ) : (
                         <span
                           className={`flex items-center gap-1 text-xs font-bold ${
-                            user.kyc_status === 'rejected'
+                            activeRoleKycStatus(user) === 'rejected'
                               ? 'text-red-600'
                               : 'text-amber-600'
                           }`}
@@ -310,11 +316,11 @@ export default function UsersPage() {
                           <ShieldAlert size={16} />
                           {user.kyc_status === 'rejected'
                             ? 'Rejected'
-                            : ['not_started','draft'].includes(user.kyc_status)
+                            : ['not_started','draft'].includes(activeRoleKycStatus(user))
                               ? 'KYC not submitted'
-                              : user.kyc_status === 'resubmission_required'
+                              : activeRoleKycStatus(user) === 'resubmission_required'
                                 ? 'Resubmission required'
-                                : user.kyc_status === 'pending' ? 'Pending review' : 'KYC status unavailable'}
+                                : activeRoleKycStatus(user) === 'pending' ? 'Pending review' : 'KYC status unavailable'}
                         </span>
                       )}
                     </td>
@@ -437,7 +443,7 @@ export default function UsersPage() {
                     label="Address"
                     value={selectedUser.residential_address || selectedUser.address || '—'}
                   />
-                  <Info label="KYC status" value={selectedUser.kyc_status || '—'} />
+                  <Info label="KYC status" value={activeRoleKycStatus(selectedUser) || '—'} />
                 </div>
               </section>
 
