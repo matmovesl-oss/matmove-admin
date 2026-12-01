@@ -133,6 +133,20 @@ test('Customer list identifies an incomplete registered account by email without
  assert.match(h.text,/registered@example.com/);assert.match(h.text,/KYC not submitted/);
  assert.doesNotMatch(h.text,/No Name|Unknown customer/);
 },{db:()=>({data:[{id:uid,role:'rider',email:'registered@example.com',full_name:null,kyc_status:'not_started'}],error:null})}));
+test('Customer directory shows every role separately from the active dashboard and includes role-specific KYC states',()=>withPage('UsersPage',async h=>{
+ assert.match(h.text,/Active: rider/);
+ assert.match(h.text,/rider · approved/);
+ assert.match(h.text,/driver · approved/);
+ assert.match(h.text,/merchant · pending/);
+ assert.ok(h.calls.some(call=>call.kind==='rpc'&&call.name==='matmove_admin_customer_role_summaries'));
+},{db:(name)=>name==='matmove_admin_customer_role_summaries'
+ ? {data:{[uid]:{activeRole:'rider',roles:[
+   {role:'rider',kycStatus:'approved',isActive:true},
+   {role:'driver',kycStatus:'approved',isActive:false},
+   {role:'merchant',kycStatus:'pending',isActive:false}
+ ]}},error:null}
+ : {data:[{id:uid,role:'rider',email:'multi@example.com',full_name:'Multi Role Customer',kyc_status:'approved'}],error:null}}));
+
 test('KYC queue uses email as display label but keeps missing legal full name explicit in review',()=>withPage('KycPage',async h=>{
  assert.match(h.text,/registered@example.com/);assert.doesNotMatch(h.text,/Unknown customer|Unnamed customer/);
  await h.click('Review');
