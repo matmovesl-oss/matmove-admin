@@ -571,6 +571,13 @@ export function KycPage() {
                   </section>
                 )}
 
+                {applicationDetails.requiresDocumentReupload === true && (
+                  <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                    <strong className="block">Legacy KYC — documents must be re-uploaded</strong>
+                    <span>{String(applicationDetails.legacyReviewNotice || 'The older document references could not be verified in private storage. Request new National ID front and back, a selfie, and the required role documents before approval.')}</span>
+                  </div>
+                )}
+
                 <section>
                   <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-700">
                     Submitted Documents
