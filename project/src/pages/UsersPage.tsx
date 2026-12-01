@@ -73,7 +73,19 @@ export default function UsersPage() {
       const {data,error:queryError}=await supabase.from('profiles').select('id,email,full_name,first_name,last_name,phone,phone_number,role,kyc_status,created_at,is_payroll_staff,customer_onboarding_role,address,business_name,business_type,city,country,date_of_birth,driver_license_no,nationality,plate_number,residential_address,tax_id,vehicle_type').in('role',['rider','driver','merchant','staff']).order('created_at',{ascending:false});
       if(queryError)throw queryError;
       if(!Array.isArray(data))throw new Error('The customer response could not be verified.');
-      if(mounted.current&&current.current===stamp&&generation===readGeneration.current){setUsers(data);hasSnapshot.current=true;}
+      const profileIds=data.map(user=>user.id).filter((id:string)=>typeof id==='string'&&id.length>0);
+      let roleSummaries:Record<string,{activeRole?:string;roles?:Array<{role:string;kycStatus:string;isActive:boolean}>}>={};
+      if(profileIds.length){
+        const {data:summaryData,error:summaryError}=await supabase.rpc('matmove_admin_customer_role_summaries',{p_profile_ids:profileIds});
+        if(summaryError)throw summaryError;
+        if(summaryData&&typeof summaryData==='object'&&!Array.isArray(summaryData))roleSummaries=summaryData as typeof roleSummaries;
+      }
+      const enriched=data.map(user=>{
+        const summary=roleSummaries[user.id];
+        const memberships=Array.isArray(summary?.roles)?summary.roles:[];
+        return {...user,activeRole:summary?.activeRole||user.role,roleMemberships:memberships};
+      });
+      if(mounted.current&&current.current===stamp&&generation===readGeneration.current){setUsers(enriched);hasSnapshot.current=true;}
     }catch(error:any){if(mounted.current&&current.current===stamp&&generation===readGeneration.current)setError(error.message||'Could not load customers.');}
     finally{if(mounted.current&&current.current===stamp&&generation===readGeneration.current)setLoading(false);}
   },[stamp,allowed]);
@@ -91,7 +103,9 @@ export default function UsersPage() {
       .some(value=>String(value||'').toLowerCase().includes(term));
 
     const matchesRole = roleFilter === 'all' ||
-      (roleFilter === 'payroll' ? user.is_payroll_staff === true : user.role === roleFilter);
+      (roleFilter === 'payroll'
+        ? user.is_payroll_staff === true
+        : user.role === roleFilter || user.roleMemberships?.some((membership:any)=>membership.role===roleFilter));
 
     return matchesSearch && matchesRole;
   });
@@ -103,7 +117,8 @@ export default function UsersPage() {
       const count=await exportCsv({userId:access!.id,section:'customers',filename:'matmove-customers',rows:[...filteredUsers],columns:[
         {label:'Customer ID',value:(row:any)=>row.id},
         {label:'Full name',value:(row:any)=>row.full_name||[row.first_name,row.last_name].filter(Boolean).join(' ')},
-        {label:'Role',value:(row:any)=>row.role},
+        {label:'Active role',value:(row:any)=>row.activeRole||row.role},
+        {label:'All roles',value:(row:any)=>(row.roleMemberships||[]).map((membership:any)=>membership.role+': '+membership.kycStatus).join('; ')},
         {label:'Email',value:(row:any)=>row.email},
         {label:'Phone',value:(row:any)=>row.phone||row.phone_number},
         {label:'KYC status',value:(row:any)=>row.kyc_status},
@@ -258,10 +273,13 @@ export default function UsersPage() {
                     </td>
 
                     <td className="px-6 py-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold uppercase ${user.role === 'staff' ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-indigo-50 border-indigo-100 text-indigo-700'}`}>
-                          {user.role}
+                      <div className="flex flex-col items-start gap-1.5">
+                        <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-bold uppercase ${user.role === 'staff' ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-indigo-50 border-indigo-100 text-indigo-700'}`}>
+                          Active: {user.activeRole||user.role}
                         </span>
+                        <div className="flex flex-wrap gap-1">
+                          {(user.roleMemberships||[]).map((membership:any)=><span key={membership.role} title={membership.role+' — '+membership.kycStatus} className={`rounded-md border px-2 py-0.5 text-[9px] font-semibold uppercase ${membership.kycStatus==='approved'?'border-emerald-200 bg-emerald-50 text-emerald-700': 'border-slate-200 bg-slate-50 text-slate-600'}`}>{membership.role} · {membership.kycStatus.replaceAll('_',' ')}</span>)}
+                        </div>
                         {user.is_payroll_staff===true&&<span className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] font-bold uppercase text-amber-800">Payroll</span>}
                       </div>
                     </td>
@@ -328,7 +346,7 @@ export default function UsersPage() {
                 <p className="mt-1 text-sm text-slate-500">
                   {selectedUser.full_name || `${selectedUser.first_name || ''} ${selectedUser.last_name || ''}`.trim() || selectedUser.email || selectedUser.phone || selectedUser.phone_number || selectedUser.id} ·{' '}
                   <span className="font-bold uppercase text-indigo-600">
-                    {selectedUser.role}
+                    Active: {selectedUser.activeRole||selectedUser.role}
                   </span>
                 </p>
               </div>
@@ -375,6 +393,22 @@ export default function UsersPage() {
               </section>
             )}
             <div className="space-y-8 p-8">
+              <section>
+                <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-slate-400">
+                  Role Access
+                </h3>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
+                  <p className="mb-3 text-xs text-slate-500">One MatMove identity can hold several roles. The active role selects the current dashboard; each role's services remain subject to its own KYC approval.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(selectedUser.roleMemberships||[]).map((membership:any)=><div key={membership.role} className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+                      <p className="text-xs font-bold uppercase text-slate-900">{membership.role}{membership.isActive?' · Active':''}</p>
+                      <p className={`mt-1 text-[10px] font-semibold ${membership.kycStatus==='approved'?'text-emerald-700':'text-amber-700'}`}>{membership.kycStatus.replaceAll('_',' ')}</p>
+                    </div>)}
+                    {!(selectedUser.roleMemberships||[]).length&&<p className="text-sm text-slate-500">No customer role memberships recorded.</p>}
+                  </div>
+                </div>
+              </section>
+
               <section>
                 <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-slate-400">
                   Customer Information
