@@ -169,8 +169,15 @@ test('Wallet freeze retains the exact wallet and reason, requires its matching r
  assert.deepEqual(writes[0].args,{p_wallet_id:'wallet-owned',p_is_frozen:true,p_reason:'Customer requested freeze'});
  assert.match(h.text,/Wallet frozen/);
 },{db:name=>name==='matmove_admin_set_wallet_frozen'?{data:{success:true,wallet_id:'wallet-owned',is_frozen:true},error:null}:{data:[{id:'wallet-owned',user_id:uid,currency:'SLE',balance:0,is_frozen:false}],error:null}}));
-test('KYC review still sends the exact submission and review version once, with approval left to the secured RPC',()=>withPage('KycPage',async h=>{
- await h.click('Review');const submit=h.button('Submit Decision');submit.props.onClick();submit.props.onClick();await h.settle();
+test('KYC review encrypts the National ID and then sends the exact submission review version once',()=>withPage('KycPage',async h=>{
+ await h.click('Review');
+ const nationalId=h.nodes.find(n=>n.type==='input'&&n.props.id==='matmove-verified-national-id');
+ assert.ok(nationalId,'National ID review input is visible');
+ nationalId.props.onChange({target:{value:'SL-NIN-TEST-12345'}});
+ await h.settle();
+ const submit=h.button('Submit Decision');submit.props.onClick();submit.props.onClick();await h.settle();
+ const identityWrites=h.calls.filter(c=>c.name==='matmove_admin_record_verified_identity');assert.equal(identityWrites.length,1);
+ assert.deepEqual(identityWrites[0].args,{p_profile:uid,p_submission:'submission-owned',p_national_id:'SL-NIN-TEST-12345'});
  const writes=h.calls.filter(c=>c.name==='matmove_review_customer_kyc');assert.equal(writes.length,1);
  assert.deepEqual(writes[0].args,{p_profile:uid,p_submission:'submission-owned',p_expected_version:7,p_decision:'approved',p_reason:''});
-},{db:name=>name==='matmove_review_customer_kyc'?{data:{success:true},error:null}:{data:{rows:[{id:'queue',submission_id:'submission-owned',profile_id:uid,target_role:'driver',status:'pending',review_version:7,details:{vehicleType:'motorbike',plateNumber:'ABC-123',driverLicenseNumber:'DL-123'},profile:{id:uid,full_name:'Customer',email:'customer@example.com',kyc_review_version:2}}],total_count:1,status_counts:{pending:1},has_more:false},error:null}}));
+},{db:name=>name==='matmove_admin_record_verified_identity'?{data:{success:true,verified:true,maskedNationalId:'••••2345'},error:null}:name==='matmove_review_customer_kyc'?{data:{success:true},error:null}:{data:{rows:[{id:'queue',submission_id:'submission-owned',profile_id:uid,target_role:'driver',status:'pending',review_version:7,details:{idType:'National ID',vehicleType:'motorbike',plateNumber:'ABC-123',driverLicenseNumber:'DL-123'},profile:{id:uid,full_name:'Customer',email:'customer@example.com',kyc_review_version:2}}],total_count:1,status_counts:{pending:1},has_more:false},error:null}}));
