@@ -6,6 +6,14 @@ ALTER TABLE public.matmove_sports_players
   ADD COLUMN IF NOT EXISTS email text,
   ADD COLUMN IF NOT EXISTS team_name text;
 
+-- Allow only Sports-authorised staff to remove evidence from the private Sports bucket.
+DROP POLICY IF EXISTS matmove_sports_evidence_delete ON storage.objects;
+CREATE POLICY matmove_sports_evidence_delete
+  ON storage.objects
+  FOR DELETE
+  TO authenticated
+  USING (bucket_id = 'matmove-sports-evidence' AND public.matmove_admin_can('sports'));
+
 -- Keep the Sports snapshot usable for both application-backed and direct roster records.
 CREATE OR REPLACE FUNCTION public.matmove_sports_admin_snapshot(p_competition_id uuid DEFAULT NULL::uuid)
 RETURNS jsonb
