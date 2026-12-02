@@ -192,7 +192,7 @@ export function AdminEventsPage() {
         p_image_path: homepageImagePath,
       });
       if (visibilityError) throw visibilityError;
-      setNotice(publishToHomepage ? 'Event saved and published to the customer homepage.' : 'Event saved internally. It will not appear on the customer homepage.');
+      setNotice(publishToHomepage && eventStatus === 'active' ? 'Event saved and published to the customer homepage.' : 'Event saved internally. It will not appear on the customer homepage.');
       setShowAddModal(false);
       setEditingEvent(null);
       setPublishToHomepage(false);
@@ -537,7 +537,7 @@ export function AdminEventsPage() {
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Event Status</label>
                     <select value={eventStatus} onChange={e => setEventStatus(e.target.value)} className="w-full p-2.5 border rounded-xl text-xs bg-white text-slate-700 font-bold outline-none">
-                      <option value="active">Active (Visible to users)</option>
+                      <option value="active">Active (Available for event operations)</option>
                       <option value="postponed">Postponed / Inactive</option>
                       <option value="past">Past Event (Keep record)</option>
                     </select>
