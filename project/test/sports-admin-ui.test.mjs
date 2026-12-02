@@ -155,7 +155,43 @@ test('Sports Players can view, edit and save the full Gala registration details 
   for (const field of ['Legal name','Contact phone','WhatsApp number','Email address','eFootball User ID','eFootball team name','Country']) {
     assert.ok(page.includes(field), 'Missing player editor field: ' + field);
   }
-  assert.match(page, /Player details saved to the Sports record/);
+  assert.match(page, /Player details saved to the Sports roster and any linked application/);
   assert.match(page, /identity_verification_reset/);
   assert.match(page, /The player’s main MatMove account profile is not changed/);
+});
+
+
+test('Sports Admin can permanently delete one selected competition and its linked records safely', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  const migration = read('../supabase/migrations/20261202141208_matmove_sports_competition_delete_player_edit_v1.sql');
+  assert.match(page, /matmove_sports_delete_competition/);
+  assert.match(page, /Type “/);
+  assert.match(page, /Permanently delete competition/);
+  assert.match(page, /pendingEvidenceCleanup/);
+  assert.match(page, /competitionWindowLabel/);
+  assert.match(migration, /matmove_sports_delete_competition/);
+  assert.match(migration, /FINANCIAL_HISTORY_PROTECTED/);
+  assert.match(migration, /CREATE POLICY matmove_sports_evidence_delete/);
+  assert.match(migration, /public\.matmove_admin_can\('sports'\)/);
+  assert.match(migration, /DELETE FROM public\.matmove_sports_prizes/);
+  assert.match(migration, /DELETE FROM public\.matmove_sports_matches/);
+  assert.match(migration, /DELETE FROM public\.matmove_sports_applications/);
+  assert.match(migration, /DELETE FROM public\.matmove_sports_rooms/);
+  assert.match(migration, /DELETE FROM public\.matmove_sports_players/);
+  assert.match(migration, /DELETE FROM public\.matmove_sports_competitions/);
+  assert.match(migration, /SPORTS_DELETE_COMPETITION/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.matmove_sports_delete_competition/);
+});
+
+test('Sports player editing supports roster entries without a linked application', () => {
+  const page = read('../src/pages/SportsPage.tsx');
+  const migration = read('../supabase/migrations/20261202141208_matmove_sports_competition_delete_player_edit_v1.sql');
+  assert.match(page, /application\?\.legal_name\|\|player\.legal_name/);
+  assert.match(page, /disabled=\{busy\|\|editingPlayerId===p\.id\}/);
+  assert.match(page, /saved directly to this competition’s roster/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS legal_name text/);
+  assert.match(migration, /v_has_application boolean := false/);
+  assert.match(migration, /standalone_roster_entry/);
+  assert.match(migration, /identity_verification_reset/);
+  assert.match(migration, /SPORTS_UPDATE_PLAYER_DETAILS/);
 });
