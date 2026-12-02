@@ -123,7 +123,9 @@ export function AdminEventsPage() {
     setActionError('');
     setNotice('');
 
-    // Past events are retained for ticket and operational history; they are never auto-deleted.\n\n    let uploadedUrl = editingEvent?.flyer_url || '/logo.png';
+    // Past events are retained for ticket and operational history; they are never auto-deleted.
+
+    let uploadedUrl = editingEvent?.flyer_url || '/logo.png';
 
     try {
       if (flyerFile) {
