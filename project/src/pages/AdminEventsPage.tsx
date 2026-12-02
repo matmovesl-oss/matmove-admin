@@ -52,6 +52,7 @@ export function AdminEventsPage() {
   
   // Status dropdown: 'active', 'postponed', 'past'
   const [eventStatus, setEventStatus] = useState('active');
+  const [publishToHomepage, setPublishToHomepage] = useState(false);
 
   const fetchEventsAndTickets = useCallback(async () => {
     const version = ++requestVersion.current;
@@ -106,7 +107,8 @@ export function AdminEventsPage() {
     setPrice(String(evt.ticket_price));
     setPriceUsd(evt.ticket_price_usd==null?'':String(evt.ticket_price_usd));
     setDescription(evt.description || '');
-    setEventStatus(evt.is_active ? 'active' : 'postponed'); // Map existing boolean to dropdown
+    setEventStatus(evt.is_active ? 'active' : 'postponed');
+    setPublishToHomepage(evt.publish_to_homepage === true);
     setFlyerFile(null);
     setShowAddModal(true);
   };
@@ -121,27 +123,7 @@ export function AdminEventsPage() {
     setActionError('');
     setNotice('');
 
-    // If marked as PAST, auto-delete it entirely
-    if (editingEvent && eventStatus === 'past') {
-      try {
-        if (editingEvent.flyer_url && editingEvent.flyer_url.includes('event-flyers/')) {
-          const fileName = editingEvent.flyer_url.split('event-flyers/').pop();
-          if (fileName) {
-            await supabase.storage.from('event-flyers').remove([fileName]).catch(() => undefined);
-          }
-        }
-        await supabase.from('platform_events').delete().eq('id', editingEvent.id);
-        setNotice('Event was marked as Past and has been deleted automatically.');
-        setShowAddModal(false);
-        setEditingEvent(null);
-        void fetchEventsAndTickets();
-      } catch (err: any) {
-        setActionError(err.message || 'Failed to delete past event.');
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
+    // Past events are retained for ticket and operational history; they are never auto-deleted.
 
     let uploadedUrl = editingEvent?.flyer_url || '/logo.png';
 
@@ -165,6 +147,7 @@ export function AdminEventsPage() {
         if (publicData?.publicUrl) uploadedUrl = publicData.publicUrl;
       }
 
+      let savedEventId = editingEvent?.id as string | undefined;
       if (editingEvent) {
         const { error: updateError } = await supabase.from('platform_events').update({
           title: title.trim(),
@@ -179,7 +162,7 @@ export function AdminEventsPage() {
         if (updateError) throw updateError;
         setNotice('Event updated successfully.');
       } else {
-        const { error: insertError } = await supabase.from('platform_events').insert({
+        const { data: insertedEvent, error: insertError } = await supabase.from('platform_events').insert({
           title: title.trim(),
           flyer_url: uploadedUrl,
           event_date: new Date(date).toISOString(),
@@ -188,13 +171,31 @@ export function AdminEventsPage() {
           ticket_price_usd: priceUsd.trim()?Number(priceUsd):null,
           description: description.trim(),
           is_active: eventStatus === 'active'
-        });
+        }).select('id').single();
         if (insertError) throw insertError;
-        setNotice('New event published successfully.');
+        savedEventId = insertedEvent?.id;
+        setNotice('Event saved successfully.');
       }
 
+      if (!savedEventId) throw new Error('Event was saved but its record ID could not be confirmed.');
+      let homepageImagePath: string | null = null;
+      if (publishToHomepage && flyerFile) {
+        const extension = flyerFile.type === 'image/jpeg' ? 'jpg' : flyerFile.type === 'image/png' ? 'png' : 'webp';
+        homepageImagePath = `${savedEventId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+        const { error: homepageUploadError } = await supabase.storage.from('matmove-homepage-posts').upload(homepageImagePath, flyerFile, { contentType: flyerFile.type, cacheControl: '3600', upsert: false });
+        if (homepageUploadError) throw new Error(`Event saved, but homepage artwork upload failed: ${homepageUploadError.message}`);
+      }
+      const { error: visibilityError } = await supabase.rpc('matmove_admin_event_homepage', {
+        p_actor: access?.id,
+        p_event_id: savedEventId,
+        p_publish: publishToHomepage,
+        p_image_path: homepageImagePath,
+      });
+      if (visibilityError) throw visibilityError;
+      setNotice(publishToHomepage && eventStatus === 'active' ? 'Event saved and published to the customer homepage.' : 'Event saved internally. It will not appear on the customer homepage.');
       setShowAddModal(false);
       setEditingEvent(null);
+      setPublishToHomepage(false);
       setTitle(''); setFlyerFile(null); setDate(''); setVenue(''); setPrice('100'); setPriceUsd(''); setDescription('');
       void fetchEventsAndTickets();
     } catch (err: any) {
@@ -217,6 +218,8 @@ export function AdminEventsPage() {
     try {
       setEvents(prev => prev.filter(event => event.id !== evt.id));
 
+      const { error: unpublishError } = await supabase.rpc('matmove_admin_event_homepage', { p_actor: access?.id, p_event_id: evt.id, p_publish: false, p_image_path: null });
+      if (unpublishError) throw unpublishError;
       if (evt.flyer_url && evt.flyer_url.includes('event-flyers/')) {
         const fileName = evt.flyer_url.split('event-flyers/').pop();
         if (fileName) {
@@ -307,7 +310,7 @@ export function AdminEventsPage() {
               <h3 className="font-bold text-slate-900 text-base">Active & Scheduled Events</h3>
               {canManageEvents && (
                 <button
-                  onClick={() => { setEditingEvent(null); setTitle(''); setDate(''); setVenue(''); setPrice('100'); setDescription(''); setEventStatus('active'); setFlyerFile(null); setShowAddModal(true); }}
+                  onClick={() => { setEditingEvent(null); setTitle(''); setDate(''); setVenue(''); setPrice('100'); setPriceUsd(''); setDescription(''); setEventStatus('active'); setPublishToHomepage(false); setFlyerFile(null); setShowAddModal(true); }}
                   className="bg-sky-600 hover:bg-sky-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 transition shadow-sm"
                 >
                   <Plus size={16} /> Upload & Post Event
@@ -332,6 +335,7 @@ export function AdminEventsPage() {
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 line-clamp-2">{evt.description}</p>
+                        <p className={`text-[10px] font-bold ${evt.publish_to_homepage ? 'text-emerald-700' : 'text-slate-500'}`}>{evt.publish_to_homepage ? 'Customer homepage: Published' : 'Admin only: Internal event'}</p>
                         <div className="space-y-1 text-xs text-slate-600 pt-1 font-medium">
                           <div className="flex items-center gap-1.5"><Calendar size={13} className="text-slate-400" /> {new Date(evt.event_date).toLocaleString()}</div>
                           <div className="flex items-center gap-1.5"><MapPin size={13} className="text-slate-400" /> {evt.venue}</div>
@@ -521,15 +525,23 @@ export function AdminEventsPage() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Description</label>
                   <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} className="w-full p-2.5 border rounded-xl text-xs" />
                 </div>
+                <div className="rounded-2xl border border-sky-100 bg-sky-50 p-3">
+                  <label className="flex items-start gap-3 text-xs font-bold text-slate-800">
+                    <input type="checkbox" checked={publishToHomepage} onChange={e => setPublishToHomepage(e.target.checked)} className="mt-0.5 h-4 w-4 accent-sky-600" />
+                    <span>Publish this event on the customer homepage
+                      <span className="mt-1 block text-[10px] font-medium text-slate-600">Leave unchecked to keep it internal in Events Hub. Publishing uses one of the three homepage post slots.</span>
+                    </span>
+                  </label>
+                </div>
                 {editingEvent && (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Event Status</label>
                     <select value={eventStatus} onChange={e => setEventStatus(e.target.value)} className="w-full p-2.5 border rounded-xl text-xs bg-white text-slate-700 font-bold outline-none">
-                      <option value="active">Active (Visible to users)</option>
+                      <option value="active">Active (Available for event operations)</option>
                       <option value="postponed">Postponed / Inactive</option>
-                      <option value="past">Past Event (Auto-Delete)</option>
+                      <option value="past">Past Event (Keep record)</option>
                     </select>
-                    {eventStatus === 'past' && <p className="text-[10px] text-rose-600 mt-1 font-bold">Warning: Saving will permanently delete this event.</p>}
+                    {eventStatus === 'past' && <p className="text-[10px] text-amber-700 mt-1 font-bold">This event will be retained in Admin records and removed from the customer homepage.</p>}
                   </div>
                 )}
                 <div className="flex gap-2 pt-2">
