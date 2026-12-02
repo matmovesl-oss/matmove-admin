@@ -171,6 +171,8 @@ test('Sports Admin can permanently delete one selected competition and its linke
   assert.match(page, /competitionWindowLabel/);
   assert.match(migration, /matmove_sports_delete_competition/);
   assert.match(migration, /FINANCIAL_HISTORY_PROTECTED/);
+  assert.match(migration, /CREATE POLICY matmove_sports_evidence_delete/);
+  assert.match(migration, /public\.matmove_admin_can\('sports'\)/);
   assert.match(migration, /DELETE FROM public\.matmove_sports_prizes/);
   assert.match(migration, /DELETE FROM public\.matmove_sports_matches/);
   assert.match(migration, /DELETE FROM public\.matmove_sports_applications/);
