@@ -163,7 +163,7 @@ test('Sports Players can view, edit and save the full Gala registration details 
 
 test('Sports Admin can permanently delete one selected competition and its linked records safely', () => {
   const page = read('../src/pages/SportsPage.tsx');
-  const migration = read('../supabase/migrations/20261202143000_matmove_sports_competition_delete_player_edit_v1.sql');
+  const migration = read('../supabase/migrations/20261202141208_matmove_sports_competition_delete_player_edit_v1.sql');
   assert.match(page, /matmove_sports_delete_competition/);
   assert.match(page, /Type “/);
   assert.match(page, /Permanently delete competition/);
@@ -185,7 +185,7 @@ test('Sports Admin can permanently delete one selected competition and its linke
 
 test('Sports player editing supports roster entries without a linked application', () => {
   const page = read('../src/pages/SportsPage.tsx');
-  const migration = read('../supabase/migrations/20261202143000_matmove_sports_competition_delete_player_edit_v1.sql');
+  const migration = read('../supabase/migrations/20261202141208_matmove_sports_competition_delete_player_edit_v1.sql');
   assert.match(page, /application\?\.legal_name\|\|player\.legal_name/);
   assert.match(page, /disabled=\{busy\|\|editingPlayerId===p\.id\}/);
   assert.match(page, /saved directly to this competition’s roster/);
