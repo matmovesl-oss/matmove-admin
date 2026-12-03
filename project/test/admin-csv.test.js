@@ -152,7 +152,7 @@ test('gateway payment and payout screens distinguish limited provider exports fr
  assert.match(payouts,/reportId:'withdrawals'/);
  assert.match(payouts,/Gateway results are a limited batch/);
  assert.match(reports,/page\.complete\?page\.cursor!==null/);
- assert.match(reports,/page\.complete\?await identity\(userId\)/);
+ assert.match(reports,/if\(page\.complete\)\{await identity\(userId\)/);
  assert.match(csv,/report\.complete!==true/);
  assert.match(csv,/canAdminAccess\(body\.access,section\)/);
 });
