@@ -111,7 +111,7 @@ test('Customer export pages through the complete filtered dataset and uses a dat
  const csv=await h.blobs[0].text();
  assert.match(csv,/Customer 002/);
  assert.match(csv,/Customer 501/);
- assert.equal(csv.split(/\\r\\n/).filter(Boolean).length-1,502);
+ assert.equal(csv.split(/\r\n/).filter(Boolean).length-1,502);
  assert.match(h.anchors[0].download,/^matmove_customers_\\d{4}-\\d{2}-\\d{2}\\.csv$/);
  assert.doesNotMatch(csv,/SECRET_PIN|PRIVATE_DOCUMENT/);
 }));
