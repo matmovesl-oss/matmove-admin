@@ -15,6 +15,10 @@ language sql immutable set search_path=pg_catalog,public as $definition$
 ('withdrawals','Withdrawal requests','payouts','withdrawal_requests','id',array['id','user_id','amount','currency','status','provider','provider_transaction_id','created_at','processed_at']::text[],''),
 ('payments','Application payment records','transactions','payment_transactions','id',array['id','user_id','wallet_id','type','amount','currency','status','provider_transaction_id','created_at']::text[],''),
 ('merchant_payments','Merchant checkouts','transactions','matmove_merchant_payments','id',array['id','rider_id','merchant_id','product_minor','delivery_minor','fee_minor','total_minor','state','delivery_state','created_at','updated_at']::text[],''),
+('products','Merchant products','transactions','products','id',array['id','merchant_id','name','price','currency','description','is_available','created_at','catalog_updated_at','deleted_at']::text[],''),
+('orders','Merchant orders','dispatch','app_orders','id',array['id','rider_id','merchant_id','product_name','price','status','created_at','delivery_location','delivery_time','quantity','wallet_payment_status','wallet_product_id']::text[],''),
+('travel_bookings','Travel booking manifest','travel.manifest','travel_bookings','id',array['id','user_id','passenger_name','passenger_phone','passengers_count','fare_amount','departure_date','status','is_paid','boarded_at','created_at']::text[],''),
+
 ('staff','Staff assignments including removed staff','staff','matmove_staff_access','id',array['id','email','full_name','department','is_owner','is_active','invite_state','removed_at','created_at','updated_at']::text[],''),
 ('logs','Audit log history','logs','audit_logs','id',array['id','admin_id','target_user_id','action','created_at']::text[],''),
 ('staff_audit','Staff access audit history','logs','matmove_staff_audit','id',array['id','actor_id','target_id','action','created_at']::text[],''),
@@ -52,7 +56,7 @@ begin
     when d.row_filter in ('entry','win') then 'Amounts are SLE minor units (100 = SLE 1). Only completed transfers are confirmed receipts.'
     else 'Operational database history. Missing optional fields are blank. Records reflect their state when read.' end)
   order by d.title),'[]'::jsonb) into result
- from unnest(array['customers','dispatch','pricing','kyc','wallets','withdrawals','payments','merchant_payments','staff','logs','staff_audit','spin_players','arcade_players','spin_overview','arcade_overview','spin_entries','spin_winnings','arcade_entries','arcade_winnings','game_settings','game_recovery']::text[]) k
+ from unnest(array['customers','dispatch','pricing','kyc','wallets','withdrawals','payments','merchant_payments','products','orders','travel_bookings','staff','logs','staff_audit','spin_players','arcade_players','spin_overview','arcade_overview','spin_entries','spin_winnings','arcade_entries','arcade_winnings','game_settings','game_recovery']::text[]) k
  cross join lateral public.matmove_report_definition(k) d
  where public.matmove_report_allowed(p_actor,d.permission);
  return result;
