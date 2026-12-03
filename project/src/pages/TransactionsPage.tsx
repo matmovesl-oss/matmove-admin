@@ -142,8 +142,8 @@ export function TransactionsPage() {
         {reportId:'payments',permission:'transactions',filename:'matmove_application_payments',title:'Application payment history',description:'All recorded application payment rows from the MatMove database.'},
         {reportId:'ride_payments',permission:'transactions',filename:'matmove_ride_payment_states',title:'Ride payment history',description:'All recorded ride payment states, fare splits and fee entries.'},
         {reportId:'merchant_payments',permission:'transactions',filename:'matmove_merchant_checkouts',title:'Merchant checkout history',description:'All recorded merchant checkout and delivery payment rows.'},
-      ]}/
-        {reportId:'products',permission:'transactions',filename:'matmove_merchant_products',title:'Complete merchant product catalogue',description:'Merchant product catalogue and availability; image storage paths and private contact details are excluded.'},>
+        {reportId:'products',permission:'transactions',filename:'matmove_merchant_products',title:'Complete merchant product catalogue',description:'Merchant product catalogue and availability; image storage paths and private contact details are excluded.'},
+      ]}/>
       <section aria-label="Monime webhook manual review queue" className="my-5 space-y-4 rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
