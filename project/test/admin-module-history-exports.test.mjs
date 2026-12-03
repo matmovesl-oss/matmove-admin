@@ -14,6 +14,7 @@ test('operational Admin modules expose permission-scoped complete history export
   read('../src/components/FullHistoryExports.tsx')
  ]);
  assert.match(dispatch,/reportId:'dispatch',permission:'dispatch'/);
+ assert.match(dispatch,/reportId:'orders',permission:'dispatch'/);
  assert.match(financials,/reportId:'wallets',permission:'financials'/);
  assert.match(withdrawals,/reportId:'withdrawals',permission:'payouts'/);
  assert.match(staff,/reportId:'staff',permission:'staff'/);
@@ -23,4 +24,16 @@ test('operational Admin modules expose permission-scoped complete history export
  assert.match(component,/canAccess\(access,item\.permission\)/);
  assert.match(component,/loadCompleteReport/);
  assert.match(component,/exportCompleteCsv/);
+ const travel=await read('../src/pages/AdminTravelPage.tsx');
+ assert.match(travel,/reportId:'travel_bookings',permission:'travel\\.manifest'/);
+});
+
+
+test('commerce and Travel export migration preserves scoped report definitions and excludes private contact fields',async()=>{
+ const migration=await read('../supabase/migrations/20261203182000_matmove_admin_commerce_travel_exports_v1.sql');
+ assert.match(migration,/\('products','Merchant products','transactions','products'/);
+ assert.match(migration,/\('orders','Merchant orders','dispatch','app_orders'/);
+ assert.match(migration,/\('travel_bookings','Travel booking manifest','travel\.manifest','travel_bookings'/);
+ assert.doesNotMatch(migration,/customer_phone/);
+ assert.doesNotMatch(migration,/emergency_phone|passenger_address/);
 });
