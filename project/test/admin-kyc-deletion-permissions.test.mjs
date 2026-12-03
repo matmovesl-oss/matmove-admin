@@ -95,3 +95,28 @@ test('deletion reviewer and payroll conversion capabilities cannot grant each ot
   assert.equal(canAdminAccess(payroll,'customers.payroll_conversion'),true);
   assert.equal(canAdminAccess(payroll,'account-deletions'),false);
 });
+
+
+test('KYC CSV export retrieves all filtered authorised pages and excludes private identity documents', async () => {
+  const page = await read('../src/pages/KycPage.tsx');
+  const csv = await read('../src/lib/csvExport.ts');
+  const exportBlock = page.slice(page.indexOf('async function downloadFilteredKyc'), page.indexOf('const profile = selected?.profile'));
+  assert.match(page, /Export filtered KYC records/);
+  assert.match(exportBlock, /p_status:statusFilter/);
+  assert.match(exportBlock, /p_role:roleFilter/);
+  assert.match(exportBlock, /p_search:debouncedSearch\.trim\(\)/);
+  assert.match(exportBlock, /p_limit:pageSize/);
+  assert.match(exportBlock, /p_offset:offset/);
+  assert.match(exportBlock, /const pageSize=100/);
+  assert.match(exportBlock, /data\.total_count!==total/);
+  assert.match(exportBlock, /data\.has_more!==expectedHasMore/);
+  assert.match(exportBlock, /seen\.has\(id\)/);
+  assert.match(exportBlock, /scope:'filtered'/);
+  assert.match(exportBlock, /section:'kyc'/);
+  assert.match(exportBlock, /matmove_kyc_submissions/);
+  assert.match(exportBlock, /Submission ID/);
+  assert.match(exportBlock, /Submitted at/);
+  assert.doesNotMatch(exportBlock, /id_card_url|id_card_back_url|selfie_url|license_doc_url|business_doc_url|date_of_birth|driver_license_no|tax_id|passcode/);
+  assert.match(csv, /\[=+\\-@\]/);
+  assert.match(csv, /canAdminAccess\(body\.access, section\)/);
+});
