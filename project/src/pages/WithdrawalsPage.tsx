@@ -1,3 +1,4 @@
+import FullHistoryExports from '@/components/FullHistoryExports';
 
 import {adminFetch} from '@/lib/adminFetch';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -60,6 +61,10 @@ export default function WithdrawalsPage() {
 
   return (
     <AdminLayout title="Payouts & Withdrawals" subtitle="Live payout status directly from Monime Gateway">
+      <FullHistoryExports items={[
+        {reportId:'withdrawals',permission:'payouts',filename:'matmove_withdrawal_requests',title:'Complete withdrawal request history',description:'All database-recorded withdrawal requests and their processing states.'},
+      ]}/>
+
       {loadError && <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{loadError}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6 mt-6">
         <StatCard label="Pending Requests" value={String(stats.pending)} icon={Clock} tone="amber" />
