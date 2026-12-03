@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test('Admin analytics accepts valid ISO dates returned by the reporting RPC', async () => {
   const source = await readFile(new URL('../src/lib/adminReports.ts', import.meta.url), 'utf8');
-  const match = source.match(/if\(typeof value!=='string'\|\|\/(.+?)\/\.test\(value\)\)return false;/);
+  const match = source.match(/if\(typeof value!=='string'\|\|!\/(.+?)\/\.test\(value\)\)return false;/);
   assert.ok(match, 'the report date validator must contain an explicit ISO date pattern');
   assert.match(source, /new Date\(timestamp\)\.toISOString\(\)\.slice\(0,10\)===value/);
 
