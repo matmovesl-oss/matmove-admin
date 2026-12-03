@@ -94,6 +94,67 @@ function BookingBars({points}:{points:NonNullable<ReportInsights['trends']['book
   <div className="mt-3 flex justify-between text-[10px] font-medium text-slate-400"><span>{points[0]?formatPeriodDate(points[0].date,points.length):''}</span><span>{points[points.length-1]?formatPeriodDate(points[points.length-1].date,points.length):''}</span></div>
  </article>;
 }
+
+function BookingOutcomeCard({points}:{points:NonNullable<ReportInsights['trends']['bookings']>}){
+ const totals=points.reduce((sum,point)=>({
+  total:sum.total+BigInt(point.total||'0'),
+  completed:sum.completed+BigInt(point.completed||'0'),
+  cancelled:sum.cancelled+BigInt(point.cancelled||'0')
+ }),{total:0n,completed:0n,cancelled:0n});
+ const completed=totals.completed>totals.total?totals.total:totals.completed;
+ const remaining=totals.total-completed;
+ const cancelled=totals.cancelled>remaining?remaining:totals.cancelled;
+ const other=remaining-cancelled;
+ const denominator=totals.total>0n?totals.total:1n;
+ const completedPct=Number(completed*10000n/denominator)/100;
+ const cancelledPct=Number(cancelled*10000n/denominator)/100;
+ const otherPct=Math.max(0,100-completedPct-cancelledPct);
+ const gradient='conic-gradient(#059669 0% '+completedPct+'%, #f59e0b '+completedPct+'% '+(completedPct+cancelledPct)+'%, #cbd5e1 '+(completedPct+cancelledPct)+'% 100%)';
+ return <article className="min-w-0 rounded-2xl border border-white/90 bg-white/85 p-4 shadow-sm sm:p-5">
+  <div><p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-700">Service quality</p><h3 className="mt-1 text-base font-bold text-slate-900">Booking outcomes</h3><p className="mt-1 text-xs text-slate-500">Completed, cancelled and other booking states in the selected period.</p></div>
+  {totals.total===0n?<p className="mt-5 rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">No booking outcomes recorded in this period.</p>:<div className="mt-5 flex flex-wrap items-center gap-5">
+   <div className="relative h-36 w-36 shrink-0 rounded-full" role="img" aria-label={count(String(totals.total))+' bookings: '+completedPct.toFixed(1)+'% completed, '+cancelledPct.toFixed(1)+'% cancelled'} style={{background:gradient}}>
+    <div className="absolute inset-[17px] grid place-items-center rounded-full bg-white text-center"><div><p className="text-2xl font-black tabular-nums text-slate-900">{count(String(totals.total))}</p><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Bookings</p></div></div>
+   </div>
+   <div className="min-w-[150px] flex-1 space-y-3">
+    {[{label:'Completed',value:completed,color:'bg-emerald-600',pct:completedPct},{label:'Cancelled',value:cancelled,color:'bg-amber-500',pct:cancelledPct},{label:'Other / pending',value:other,color:'bg-slate-300',pct:otherPct}].map(item=><div key={item.label}><div className="flex items-center justify-between gap-3 text-xs"><span className="inline-flex items-center gap-2 font-semibold text-slate-700"><i className={'h-2.5 w-2.5 rounded-full '+item.color}/>{item.label}</span><b className="tabular-nums text-slate-900">{count(String(item.value))} · {item.pct.toFixed(1)}%</b></div><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={'h-full rounded-full '+item.color} style={{width:item.pct+'%'}}/></div></div>)}
+   </div>
+  </div>}
+ </article>;
+}
+function ReportedValueComparison({metrics}:{metrics:ReportInsights['metrics']}){
+ const rows=[
+  {label:'Gross turnover',value:metrics.grossTurnoverMinor},
+  {label:'Platform fees',value:metrics.platformFeesMinor},
+  {label:'Driver earnings',value:metrics.driverEarningsMinor},
+  {label:'Merchant sales',value:metrics.merchantSalesMinor}
+ ].filter((row):row is {label:string;value:string}=>row.value!==null);
+ const max=rows.reduce((best,row)=>BigInt(row.value)>best?BigInt(row.value):best,0n)||1n;
+ return <article className="min-w-0 rounded-2xl border border-white/90 bg-white/85 p-4 shadow-sm sm:p-5">
+  <div><p className="text-xs font-bold uppercase tracking-[.16em] text-violet-700">Financial performance</p><h3 className="mt-1 text-base font-bold text-slate-900">Reported value comparison</h3><p className="mt-1 text-xs text-slate-500">Separate confirmed measures shown on the same scale. These categories are not added together.</p></div>
+  {!rows.length?<p className="mt-5 rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">No financial measures are assigned to this view.</p>:<div className="mt-5 space-y-4">
+   {rows.map((row,index)=>{const value=BigInt(row.value),width=Number(value*10000n/max)/100;const tones=['from-emerald-600 to-emerald-400','from-sky-600 to-sky-400','from-violet-600 to-violet-400','from-amber-600 to-amber-400'];return <div key={row.label}><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-700">{row.label}</span><strong className="text-sm font-black tabular-nums text-slate-900">{money(row.value)}</strong></div><div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100"><div className={'h-full rounded-full bg-gradient-to-r '+tones[index]} style={{width:width+'%'}}/></div></div>})}
+  </div>}
+  <p className="mt-4 border-t border-slate-100 pt-3 text-[10px] leading-4 text-slate-500">Turnover is gross customer spend. Platform fees are not net profit, and driver earnings or merchant sales are reported separately.</p>
+ </article>;
+}
+function OperationalActivityBars({metrics}:{metrics:ReportInsights['metrics']}){
+ const rows=[
+  {label:'Active customers',value:metrics.activeCustomers},
+  {label:'New accounts',value:metrics.newCustomers},
+  {label:'Completed rides',value:metrics.completedRides},
+  {label:'Merchant orders',value:metrics.merchantOrders},
+  {label:'Confirmed activities',value:metrics.activityCount}
+ ].filter((row):row is {label:string;value:string}=>row.value!==null);
+ const max=rows.reduce((best,row)=>BigInt(row.value)>best?BigInt(row.value):best,0n)||1n;
+ return <article className="min-w-0 rounded-2xl border border-white/90 bg-white/85 p-4 shadow-sm sm:p-5">
+  <div><p className="text-xs font-bold uppercase tracking-[.16em] text-sky-700">Platform activity</p><h3 className="mt-1 text-base font-bold text-slate-900">Activity by area</h3><p className="mt-1 text-xs text-slate-500">Confirmed counts for the selected reporting window.</p></div>
+  {!rows.length?<p className="mt-5 rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">No activity counts are assigned to this view.</p>:<div className="mt-5 space-y-3">
+   {rows.map((row,index)=>{const width=Number(BigInt(row.value)*10000n/max)/100;const fills=['bg-sky-600','bg-cyan-500','bg-emerald-600','bg-amber-500','bg-violet-600'];return <div key={row.label}><div className="mb-1 flex items-center justify-between gap-3 text-xs"><span className="font-semibold text-slate-700">{row.label}</span><b className="tabular-nums text-slate-900">{count(row.value)}</b></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={'h-full rounded-full '+fills[index]} style={{width:width+'%'}}/></div></div>})}
+  </div>}
+ </article>;
+}
+
 function RankingCard({title,subtitle,rows,valueKey,countKey}:{title:string;subtitle:string;rows:NonNullable<ReportInsights['leaderboards']['customers']>;valueKey:'turnover_minor'|'earnings_minor'|'sales_minor';countKey:'transactions'|'completed_trips'|'completed_orders'}){
  const max=rows.reduce((best,row)=>BigInt(String(row[valueKey]||'0'))>best?BigInt(String(row[valueKey]||'0')):best,0n)||1n;
  return <article className="min-w-0 overflow-hidden rounded-2xl border border-white/90 bg-white/85 shadow-sm">
@@ -233,11 +294,14 @@ export default function ReportsPage(){
     {financial&&<p className="text-[11px] leading-5 text-slate-500">Turnover is gross activity, not MatMove revenue. Platform fees are not net profit. Refunds, pending transfers, review cases, cached wallet balances and unconfirmed Monime activity are excluded from these confirmed SLE totals.</p>}
    </section>
    <section className="space-y-3">
-    <div><p className="text-xs font-black uppercase tracking-[.16em] text-sky-700">Visual analytics</p><h2 className="mt-1 text-xl font-black text-slate-900">Trends and performance</h2><p className="mt-1 text-xs text-slate-500">Charts update when you change the reporting period above.</p></div>
-    {!insights?<p className="rounded-2xl border border-slate-200 bg-white/70 p-5 text-sm text-slate-500">Charts will appear when analytics data is confirmed.</p>:<div className="grid gap-4 xl:grid-cols-2">
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[.16em] text-sky-700">Visual report</p><h2 className="mt-1 text-xl font-black text-slate-900">Trends, outcomes and performance</h2><p className="mt-1 text-xs text-slate-500">A visual view of verified platform activity for {formatPeriod(period).toLowerCase()}. Change the reporting period above to update every chart.</p></div><span className="rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-slate-500">{periodLabel}</span></div>
+    {!insights?<p className="rounded-2xl border border-slate-200 bg-white/70 p-5 text-sm text-slate-500">Visual reports will appear when analytics data is confirmed.</p>:<div className="grid gap-4 xl:grid-cols-2">
      {financial&&insights.trends.activity&&<ChartPanel title="Turnover and fee performance" subtitle="Confirmed gross customer spend compared with MatMove fees, driver earnings and merchant sales." points={insights.trends.activity} unit="money" series={[{key:'grossMinor',label:'Gross turnover',color:'#059669'},{key:'platformFeeMinor',label:'Platform fees',color:'#0284c7'},{key:'driverEarningsMinor',label:'Driver earnings',color:'#7c3aed'},{key:'merchantSalesMinor',label:'Merchant sales',color:'#d97706'}]}/>}
      {dispatchAccess&&insights.trends.bookings&&<BookingBars points={insights.trends.bookings}/>}
      {customerAccess&&insights.trends.registrations&&<ChartPanel title="Customer growth" subtitle="New rider, driver and merchant accounts created per period." points={insights.trends.registrations} series={[{key:'total',label:'New accounts',color:'#0284c7'}]}/>}
+     {dispatchAccess&&insights.trends.bookings&&<BookingOutcomeCard points={insights.trends.bookings}/>}
+     {financial&&<ReportedValueComparison metrics={insights.metrics}/>}
+     {(customerAccess||dispatchAccess||transactionAccess)&&<OperationalActivityBars metrics={insights.metrics}/>}
     </div>}
    </section>
    {(topCustomers||topDrivers||topMerchants)&&<section className="space-y-3">
