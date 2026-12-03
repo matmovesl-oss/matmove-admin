@@ -106,3 +106,18 @@ test('reports page includes analytics visuals, permission-scoped rankings and fu
  assert.match(page,/loadReportInsights/);
  assert.match(library,/loadCompleteReport/);
 });
+
+
+test('Reports provides a visual performance report alongside the independent CSV export centre',async()=>{
+ const page=await readFile(new URL('../src/pages/ReportsPage.tsx',import.meta.url),'utf8');
+ const styles=await readFile(new URL('../src/index.css',import.meta.url),'utf8');
+ assert.match(page,/Visual report/);
+ assert.match(page,/BookingOutcomeCard/);
+ assert.match(page,/ReportedValueComparison/);
+ assert.match(page,/OperationalActivityBars/);
+ assert.match(page,/Export complete CSV/);
+ assert.match(page,/exportCompleteCsv/);
+ assert.match(page,/Permission-scoped data/);
+ assert.match(styles,/mm-admin-page-enter/);
+ assert.match(styles,/prefers-reduced-motion/);
+});
