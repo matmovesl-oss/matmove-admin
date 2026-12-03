@@ -1,3 +1,4 @@
+import FullHistoryExports from '@/components/FullHistoryExports';
 import AdminTripReview from '@/components/AdminTripReview';
 import AdminMapPlacesManager from '@/components/AdminMapPlacesManager';
 import { createPortal } from 'react-dom';
@@ -316,6 +317,10 @@ export default function DispatchRadarPage() {
 
   return (
     <AdminLayout title="Dispatch Radar" subtitle="Assign pending requests at their existing fare. Driver acceptance uses the verified escrow flow.">
+      <FullHistoryExports items={[
+        {reportId:'dispatch',permission:'dispatch',filename:'matmove_rides_deliveries',title:'Complete ride and delivery history',description:'All authorised booking records, including ride and delivery request states.'},
+      ]}/>
+
       {!allowed ? (
         <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">Access denied. Dispatch has not been assigned.</p>
       ) : (
