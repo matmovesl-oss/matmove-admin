@@ -2,6 +2,7 @@
 
 
 import {adminFetch} from '@/lib/adminFetch';
+import {exportCsv} from '@/lib/csvExport';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import {useAdminAccess,canAccess} from '@/lib/adminAccess';
 import { supabase } from '../lib/supabase';
@@ -131,6 +132,8 @@ export function KycPage() {
   const current=useRef(stamp);current.current=stamp;
   const mounted=useRef(false),generation=useRef(0),writeLock=useRef(false);
   const [loadedStamp,setLoadedStamp]=useState(''),[loadError,setLoadError]=useState('');
+  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState(''),[exportNotice,setExportNotice]=useState('');
+  const exportBusy=useRef(false);
   const [submissions, setSubmissions] = useState<KycSubmission[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -206,6 +209,83 @@ export function KycPage() {
 
   const filteredSubmissions=submissions;
   const visibleSubmissions=submissions;
+
+  async function downloadFilteredKyc() {
+    if(exportBusy.current||!allowed||!access?.id||loading||!!loadError||current.current!==stamp)return;
+    exportBusy.current=true;setExporting(true);setExportError('');setExportNotice('');
+    const exportStamp=stamp;
+    try {
+      const collected:KycSubmission[]=[];
+      const seen=new Set<string>();
+      let total:number|null=null;
+      let offset=0;
+      const pageSize=100;
+      while(total===null||offset<total) {
+        if(current.current!==exportStamp||!mounted.current)throw new Error('Your administrator assignment changed. Refresh KYC before exporting.');
+        const {data,error:queryError}=await supabase.rpc('matmove_admin_kyc_queue_page',{
+          p_status:statusFilter,
+          p_role:roleFilter,
+          p_search:debouncedSearch.trim(),
+          p_limit:pageSize,
+          p_offset:offset
+        });
+        if(queryError)throw queryError;
+        if(!data||!Array.isArray(data.rows)||!Number.isInteger(data.total_count)||data.total_count<0||typeof data.has_more!=='boolean') {
+          throw new Error('The KYC export page could not be verified. No CSV was created.');
+        }
+        if(total===null) {
+          total=data.total_count;
+          if(total>100000)throw new Error('This KYC export exceeds the verified 100,000-record limit. No partial CSV was created.');
+        } else if(data.total_count!==total) {
+          throw new Error('The KYC queue changed while exporting. Refresh and retry; no partial CSV was created.');
+        }
+        const rows=data.rows as KycSubmission[];
+        if(rows.length>pageSize||(rows.length===0&&offset<total)) {
+          throw new Error('The KYC export returned an incomplete page. No partial CSV was created.');
+        }
+        for(const row of rows) {
+          const id=typeof row?.profile_id==='string'?row.profile_id:'';
+          if(!id||seen.has(id))throw new Error('The KYC export contained a duplicate or invalid profile. No partial CSV was created.');
+          seen.add(id);collected.push(row);
+        }
+        const nextOffset=offset+rows.length;
+        const expectedHasMore=nextOffset<total;
+        if(data.has_more!==expectedHasMore)throw new Error('The KYC export page count did not match the authorised result. No partial CSV was created.');
+        offset=nextOffset;
+        if(!expectedHasMore)break;
+      }
+      if(current.current!==exportStamp||!mounted.current)throw new Error('Your administrator assignment changed. Refresh KYC before exporting.');
+      if(!total||collected.length!==total)throw new Error('The KYC export was incomplete. No partial CSV was created.');
+
+      const count=await exportCsv({
+        userId:access.id,
+        section:'kyc',
+        filename:'matmove_kyc_submissions',
+        scope:'filtered',
+        rows:collected,
+        columns:[
+          {label:'Submission ID',value:(row:KycSubmission)=>row.submission_id},
+          {label:'Profile ID',value:(row:KycSubmission)=>row.profile_id},
+          {label:'Full name',value:(row:KycSubmission)=>row.profile?.full_name||[row.profile?.first_name,row.profile?.last_name].filter(Boolean).join(' ')},
+          {label:'Email',value:(row:KycSubmission)=>row.profile?.email},
+          {label:'Phone',value:(row:KycSubmission)=>row.profile?.phone||row.profile?.phone_number},
+          {label:'Account type',value:(row:KycSubmission)=>row.target_role},
+          {label:'KYC status',value:(row:KycSubmission)=>row.status},
+          {label:'Submitted at',value:(row:KycSubmission)=>row.submitted_at},
+          {label:'Account created at',value:(row:KycSubmission)=>row.created_at}
+        ]
+      });
+      setExportNotice('Downloaded '+count.toLocaleString()+' KYC records matching the selected status, role and search filters. Private identity documents and sensitive identity fields were excluded.');
+    } catch(err) {
+      const message=err instanceof Error?err.message:(
+        typeof err==='object'&&err!==null&&'message' in err&&typeof err.message==='string'
+          ?err.message:'KYC export failed.'
+      );
+      setExportError(message);
+    } finally {
+      exportBusy.current=false;setExporting(false);
+    }
+  }
 
 
   const openReview = (
@@ -344,6 +424,18 @@ export function KycPage() {
             </button>
           </div>
         </div>
+
+        <section aria-label="KYC CSV export" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-900">Export filtered KYC records</p>
+            <p className="mt-1 text-xs text-slate-500">Exports every authorised match across verified pages, using the current status, account type and search filters. Private ID-document links, dates of birth, licence numbers and tax IDs are excluded.</p>
+          </div>
+          <button type="button" onClick={()=>void downloadFilteredKyc()} disabled={exporting||loading||!!loadError||totalCount===0||!allowed} className="min-h-11 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            {exporting?'Exporting all matches…':'Export filtered CSV'}
+          </button>
+          {exportError&&<p role="alert" className="w-full text-sm text-red-800">{exportError}</p>}
+          {exportNotice&&<p role="status" className="w-full text-sm text-emerald-800">{exportNotice}</p>}
+        </section>
 
         <div className="grid gap-3 sm:grid-cols-4">
           {([
