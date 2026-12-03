@@ -215,6 +215,7 @@ export function KycPage() {
     exportBusy.current=true;setExporting(true);setExportError('');setExportNotice('');
     const exportStamp=stamp;
     try {
+      if(!supabase)throw new Error('Supabase is not configured.');
       const collected:KycSubmission[]=[];
       const seen=new Set<string>();
       let total:number|null=null;
