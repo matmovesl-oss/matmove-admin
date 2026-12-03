@@ -27,7 +27,7 @@ test('operational Admin modules expose permission-scoped complete history export
  assert.match(component,/loadCompleteReport/);
  assert.match(component,/exportCompleteCsv/);
  const travel=await read('../src/pages/AdminTravelPage.tsx');
- assert.match(travel,/reportId:'travel_bookings',permission:'travel\\.manifest'/);
+ assert.match(travel,/reportId:'travel_bookings',permission:'travel\.manifest'/);
 });
 
 
