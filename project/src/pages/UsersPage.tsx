@@ -96,11 +96,40 @@ export default function UsersPage() {
     return matchesSearch && matchesRole;
   });
 
-  async function downloadDisplayed() {
+  async function downloadFilteredDataset() {
     if(exportBusy.current||loading||error||!canAccess(access,'customers'))return;
     exportBusy.current=true;setExporting(true);setExportError('');setExportNotice('');
     try{
-      const count=await exportCsv({userId:access!.id,section:'customers',filename:'matmove-customers',rows:[...filteredUsers],columns:[
+      const term=search.trim().toLowerCase();
+      const selectedRole=roleFilter;
+      const cutoff=new Date().toISOString();
+      const pageSize=500;
+      const collected:any[]=[];
+      let offset=0;
+      while(true){
+        if(current.current!==stamp)throw new Error('Your administrator assignment changed. Refresh before exporting.');
+        const {data,error:queryError}=await supabase.from('profiles')
+          .select('id,email,full_name,first_name,last_name,phone,phone_number,role,kyc_status,created_at,is_payroll_staff')
+          .in('role',['rider','driver','merchant','staff'])
+          .lte('created_at',cutoff)
+          .order('created_at',{ascending:false})
+          .order('id',{ascending:false})
+          .range(offset,offset+pageSize-1);
+        if(queryError)throw queryError;
+        if(!Array.isArray(data))throw new Error('The customer export page could not be verified.');
+        collected.push(...data);
+        if(data.length<pageSize)break;
+        offset+=pageSize;
+      }
+      const filtered=collected.filter(user=>{
+        const matchesSearch=!term||[user.full_name,user.first_name,user.last_name,user.email,user.phone,user.phone_number,user.oname_id]
+          .some(value=>String(value||'').toLowerCase().includes(term));
+        const matchesRole=selectedRole==='all'||
+          (selectedRole==='payroll'?user.is_payroll_staff===true:user.role===selectedRole);
+        return matchesSearch&&matchesRole;
+      });
+      if(!filtered.length)throw new Error('No customer records match the current filters.');
+      const count=await exportCsv({userId:access!.id,section:'customers',filename:'matmove_customers',scope:'filtered',rows:filtered,columns:[
         {label:'Customer ID',value:(row:any)=>row.id},
         {label:'Full name',value:(row:any)=>row.full_name||[row.first_name,row.last_name].filter(Boolean).join(' ')},
         {label:'Role',value:(row:any)=>row.role},
@@ -109,7 +138,7 @@ export default function UsersPage() {
         {label:'KYC status',value:(row:any)=>row.kyc_status},
         {label:'Created at',value:(row:any)=>row.created_at},
       ]});
-      setExportNotice(`Downloaded ${count} displayed records.`);
+      setExportNotice(`Downloaded ${count} records matching the selected filters from ${collected.length} authorised records.`);
     }catch(error:any){setExportError(error.message||'CSV export failed.');}
     finally{exportBusy.current=false;setExporting(false);}
   }
@@ -162,8 +191,8 @@ export default function UsersPage() {
       subtitle="Monitor and manage Riders, Drivers, Merchants, and Staff Wallets"
     >
       <section aria-label="CSV export" className="my-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
-        <div><p className="text-sm font-bold">Export displayed records</p><p className="text-xs text-slate-600">Exports the currently loaded records matching your filters. This is the loaded customer list, not a complete database backup.</p></div>
-        <button type="button" onClick={()=>void downloadDisplayed()} disabled={exporting||loading||!!error||!filteredUsers.length||!canAccess(access,'customers')} className="min-h-11 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{exporting?'Exporting…':'Export displayed CSV'}</button>
+        <div><p className="text-sm font-bold">Export filtered records</p><p className="text-xs text-slate-600">Exports every authorised customer/staff record matching the search and role filters, fetching the result in verified 500-row pages.</p></div>
+        <button type="button" onClick={()=>void downloadFilteredDataset()} disabled={exporting||loading||!!error||!filteredUsers.length||!canAccess(access,'customers')} className="min-h-11 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{exporting?'Exporting…':'Export filtered CSV'}</button>
         {exportError&&<p role="alert" className="w-full text-sm text-red-800">{exportError}</p>}
         {exportNotice&&<p role="status" className="w-full text-sm text-emerald-800">{exportNotice}</p>}
       </section>
