@@ -150,3 +150,30 @@ test('platform fee trend migration includes released digital, settled cash and c
  assert.match(migration,/grant execute on function public\.matmove_admin_dashboard_trends\(uuid, text\) to service_role/i);
  assert.match(migration,/revoke all on function public\.matmove_admin_dashboard_trends\(uuid, text\) from public, anon, authenticated/i);
 });
+
+
+test('merchant products, orders and Travel manifests export only their assigned safe columns',async()=>{
+ const {pg,rpc}=await fixture();try{
+  await pg.exec(`
+   update matmove_staff_access set permissions='["customers","transactions","dispatch","travel.manifest"]'::jsonb where id='11111111-1111-4111-8111-111111111111';
+   create table products(id uuid primary key,merchant_id uuid,name text,price numeric,currency text,description text,is_available boolean,created_at timestamptz,catalog_updated_at timestamptz,deleted_at timestamptz,whatsapp_number text,image_url text,image_paths text[]);
+   create table app_orders(id uuid primary key,rider_id uuid,merchant_id uuid,product_name text,price numeric,status text,created_at timestamptz,delivery_location text,delivery_time text,quantity integer,wallet_payment_status text,wallet_product_id uuid,customer_phone text,wallet_payment_id uuid);
+   create table travel_bookings(id uuid primary key,user_id uuid,passenger_name text,passenger_phone text,passenger_address text,emergency_phone text,passengers_count integer,fare_amount numeric,departure_date date,status text,is_paid boolean,boarded_at timestamptz,created_at timestamptz,payment_id uuid);
+   insert into products(id,merchant_id,name,price,currency,description,is_available,created_at,whatsapp_number,image_url)
+    values('33333333-3333-4333-8333-333333333331','44444444-4444-4444-8444-444444444444','Rice',50,'SLE','Rice bag',true,'2026-10-01','+23290000000','https://private.invalid/image');
+   insert into app_orders(id,rider_id,merchant_id,product_name,price,status,created_at,delivery_location,delivery_time,quantity,wallet_payment_status,wallet_product_id,customer_phone,wallet_payment_id)
+    values('33333333-3333-4333-8333-333333333332','55555555-5555-4555-8555-555555555555','44444444-4444-4444-8444-444444444444','Rice',50,'paid','2026-10-01','Lumley','Tomorrow',1,'paid','33333333-3333-4333-8333-333333333331','PRIVATE-PHONE','33333333-3333-4333-8333-333333333333');
+   insert into travel_bookings(id,user_id,passenger_name,passenger_phone,passenger_address,emergency_phone,passengers_count,fare_amount,departure_date,status,is_paid,boarded_at,created_at,payment_id)
+    values('33333333-3333-4333-8333-333333333334','55555555-5555-4555-8555-555555555555','Passenger One','+23270000000','PRIVATE-ADDRESS','PRIVATE-EMERGENCY',1,100,'2026-10-20','confirmed',true,null,'2026-10-01','33333333-3333-4333-8333-333333333335');
+  `);
+  const catalog=await rpc('matmove_admin_report_catalog',{actor});assert.ifError(catalog.error);
+  for(const id of ['products','orders','travel_bookings'])assert.ok(catalog.data.some(item=>item.id===id&&item.available));
+  const cutoff='2026-10-24T10:00:00Z';
+  const product=await rpc('matmove_admin_report_page',{actor,report:'products',after:null,cutoff,limit:250});assert.ifError(product.error);
+  assert.ok(product.data.columns.includes('name'));assert.ok(!product.data.columns.includes('whatsapp_number'));assert.ok(!JSON.stringify(product.data).includes('https://private.invalid/image'));
+  const order=await rpc('matmove_admin_report_page',{actor,report:'orders',after:null,cutoff,limit:250});assert.ifError(order.error);
+  assert.equal(order.data.rows.length,1);assert.ok(order.data.columns.includes('delivery_location'));assert.ok(!order.data.columns.includes('customer_phone'));assert.ok(!JSON.stringify(order.data).includes('PRIVATE-PHONE'));
+  const travel=await rpc('matmove_admin_report_page',{actor,report:'travel_bookings',after:null,cutoff,limit:250});assert.ifError(travel.error);
+  assert.equal(travel.data.rows.length,1);assert.ok(travel.data.columns.includes('passenger_phone'));assert.ok(!travel.data.columns.includes('passenger_address'));assert.ok(!travel.data.columns.includes('emergency_phone'));assert.ok(!JSON.stringify(travel.data).includes('PRIVATE-ADDRESS'));
+ }finally{await pg.close();}
+});
