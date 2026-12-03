@@ -85,17 +85,22 @@ test('Gala review exposes live MatMove account activity and still rechecks eligi
 });
 
 
-test('Sports Admin explains when competitions appear and disappear from the customer landing page', () => {
+test('Sports Admin controls customer landing-page visibility separately from deleting competition records', () => {
   const page = read('../src/pages/SportsPage.tsx');
-  assert.match(page, /published to the customer landing page automatically/);
-  assert.match(page, /status is Registration or In Progress/);
-  assert.match(page, /after registration closes and before play begins/);
-  assert.match(page, /it becomes Completed/);
-  assert.match(page, /Draft, completed and cancelled competitions are not shown/);
-  assert.match(page, /Visible on customer landing page/);
+  const migration = read('../supabase/migrations/20261203070000_matmove_sports_homepage_visibility_v1.sql');
+  assert.match(page, /matmove_sports_set_homepage_visibility/);
+  assert.match(page, /publish_to_homepage/);
+  assert.match(page, /Publish on customer homepage/);
+  assert.match(page, /Remove from customer homepage/);
   assert.match(page, /Hidden from customer landing page/);
+  assert.match(page, /Permanently delete competition/);
+  assert.match(migration, /publish_to_homepage boolean NOT NULL DEFAULT false/i);
+  assert.match(migration, /publish_to_homepage IS TRUE/i);
+  assert.match(migration, /matmove_sports_set_homepage_visibility/);
+  assert.match(migration, /matmove_admin_can\('sports'\)/);
+  assert.match(migration, /SPORTS_HOMEPAGE/);
+  assert.match(migration, /admin_audit_logs/);
 });
-
 
 test('Sports Admin can start player registration directly from the Players roster and accept either wallet currency ID', () => {
   const page = read('../src/pages/SportsPage.tsx');
