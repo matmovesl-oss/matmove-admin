@@ -117,6 +117,6 @@ test('KYC CSV export retrieves all filtered authorised pages and excludes privat
   assert.match(exportBlock, /Submission ID/);
   assert.match(exportBlock, /Submitted at/);
   assert.doesNotMatch(exportBlock, /id_card_url|id_card_back_url|selfie_url|license_doc_url|business_doc_url|date_of_birth|driver_license_no|tax_id|passcode/);
-  assert.match(csv, /\[=+\\-@\]/);
+  assert.ok(csv.includes('[=+\\-@]'));
   assert.match(csv, /canAdminAccess\(body\.access, section\)/);
 });
