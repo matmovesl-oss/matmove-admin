@@ -1,3 +1,4 @@
+import FullHistoryExports from '@/components/FullHistoryExports';
 
 
 
@@ -56,6 +57,11 @@ export function StaffGovernancePage(){
  const rows=staff.filter(s=>!s.removed_at&&matches(s));
  const removedRows=staff.filter(s=>!!s.removed_at&&matches(s));
  return <AdminLayout title="Staff & Department Governance" subtitle="Email invitations and individual section assignments">
+      <FullHistoryExports items={[
+        {reportId:'staff',permission:'staff',filename:'matmove_staff_assignments',title:'Complete staff assignment history',description:'Current and removed Admin staff assignments.'},
+        {reportId:'staff_audit',permission:'logs',filename:'matmove_staff_access_audit',title:'Staff access audit history',description:'Recorded staff invitation, permission and removal events.'},
+      ]}/>
+
   {error&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}{notice&&<p role="status" className="mb-4 rounded-xl bg-emerald-50 p-4 text-emerald-700">{notice}</p>}
   <div className="mb-3 grid gap-3 sm:grid-cols-3"><div className="rounded-xl border bg-white p-3"><p className="text-xs text-slate-500">Admin access records</p><p className="text-xl font-bold">{staff.filter(s=>s.access_type==='admin'&&!s.removed_at).length}</p></div><div className="rounded-xl border bg-white p-3"><p className="text-xs text-slate-500">Payroll-only staff</p><p className="text-xl font-bold">{staff.filter(s=>s.access_type==='payroll').length}</p></div><div className="rounded-xl border bg-white p-3"><p className="text-xs text-slate-500">Removed Admin access</p><p className="text-xl font-bold">{staff.filter(s=>!!s.removed_at).length}</p></div></div><div className="mb-5 flex flex-wrap gap-3"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search all staff by name or email" className="rounded-xl border p-3"/><button disabled={busy||loading} onClick={()=>{setRemoveTarget(null);setRemoveReason('');setRestoreTarget(null);void refresh();}} className="rounded-xl border bg-white p-3">Refresh</button>{owner&&<button disabled={busy} onClick={()=>{setDraft(empty);setRestoreTarget(null);setRemoveTarget(null);setError('');setOpen(true);}} className="rounded-xl bg-indigo-700 p-3 font-bold text-white">Invite Admin staff</button>}</div>
   {!owner&&<p className="mb-4 text-sm text-slate-600">You can view the staff directory. Only the super admin can invite staff or change assignments.</p>}
