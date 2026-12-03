@@ -103,7 +103,8 @@ export function SportsPage(){
    if(error)throw error;
    const confirmed=(result||{}) as {competition_id?:string;publish_to_homepage?:boolean};
    if(confirmed.competition_id!==selected.id||confirmed.publish_to_homepage!==publish)throw new Error('Customer homepage visibility was not confirmed. Refresh and try again.');
-   await load(null);
+   await load(selected.id);
+   setCompetitionId(selected.id);
    setNotice(publish?'Competition published to the customer landing page.':'Competition removed from the customer landing page. Player applications, roster, rooms and prize history were retained.');
   }catch(err){setError(err instanceof Error?err.message:'Customer homepage visibility could not be updated.');}
   finally{setBusy(false);}
@@ -120,12 +121,12 @@ export function SportsPage(){
    if(wr.error){setError('Competition was created, but its registration schedule could not be saved: '+wr.error.message);return;}
    if(publishToHomepage){
     const visibility=await supabase.rpc('matmove_sports_set_homepage_visibility',{p_competition_id:id,p_publish:true});
-    if(visibility.error){setError('Competition was created, but customer homepage publishing failed: '+visibility.error.message);await load(null);return;}
+    if(visibility.error){setError('Competition was created, but customer homepage publishing failed: '+visibility.error.message);await load(id);setCompetitionId(id);return;}
     const confirmed=(visibility.data||{}) as {competition_id?:string;publish_to_homepage?:boolean};
-    if(confirmed.competition_id!==id||confirmed.publish_to_homepage!==true){setError('Competition was created, but homepage publication could not be confirmed. Open Competitions and retry.');await load(null);return;}
+    if(confirmed.competition_id!==id||confirmed.publish_to_homepage!==true){setError('Competition was created, but homepage publication could not be confirmed. Open Competitions and retry.');await load(id);setCompetitionId(id);return;}
    }
+   await load(id);
    setCompetitionId(id);
-   await load(null);
   }
   setTab('overview');
  }
