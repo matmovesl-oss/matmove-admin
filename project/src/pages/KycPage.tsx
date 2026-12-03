@@ -234,7 +234,7 @@ export function KycPage() {
         if(!data||!Array.isArray(data.rows)||!Number.isInteger(data.total_count)||data.total_count<0||typeof data.has_more!=='boolean') {
           throw new Error('The KYC export page could not be verified. No CSV was created.');
         }
-        const expectedTotal=total===null?data.total_count:total;
+        const expectedTotal: number = total === null ? Number(data.total_count) : (total as number);
         if(total===null) {
           total=expectedTotal;
           if(expectedTotal>100000)throw new Error('This KYC export exceeds the verified 100,000-record limit. No partial CSV was created.');
