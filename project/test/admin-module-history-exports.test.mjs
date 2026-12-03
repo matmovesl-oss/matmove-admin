@@ -5,16 +5,18 @@ import { readFile } from 'node:fs/promises';
 const read=path=>readFile(new URL(path,import.meta.url),'utf8');
 
 test('operational Admin modules expose permission-scoped complete history exports',async()=>{
- const [dispatch,financials,withdrawals,staff,audit,component]=await Promise.all([
+ const [dispatch,financials,withdrawals,staff,audit,transactions,component]=await Promise.all([
   read('../src/pages/DispatchRadarPage.tsx'),
   read('../src/pages/FinancialsPage.tsx'),
   read('../src/pages/WithdrawalsPage.tsx'),
   read('../src/pages/StaffGovernancePage.tsx'),
   read('../src/pages/AuditPage.tsx'),
+  read('../src/pages/TransactionsPage.tsx'),
   read('../src/components/FullHistoryExports.tsx')
  ]);
  assert.match(dispatch,/reportId:'dispatch',permission:'dispatch'/);
  assert.match(dispatch,/reportId:'orders',permission:'dispatch'/);
+ assert.match(transactions,/reportId:'products',permission:'transactions'/);
  assert.match(financials,/reportId:'wallets',permission:'financials'/);
  assert.match(withdrawals,/reportId:'withdrawals',permission:'payouts'/);
  assert.match(staff,/reportId:'staff',permission:'staff'/);
