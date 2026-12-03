@@ -47,8 +47,19 @@ function insightRows(value, userId, period, access) {
  const driverAccess=financial&&canAdminAccess(access,'dispatch');
  const merchantAccess=financial&&canAdminAccess(access,'transactions');
  const periods=period==='daily'?30:12;
- if(!value||value.actor!==userId||value.period!==period||!Number.isFinite(Date.parse(value.generatedAt))||
-  !date(value.windowStart)||!date(value.windowEnd)||!value.metrics||!value.trends||!value.leaderboards)throw failure(503,'Analytics response was not confirmed.');
+ const baseIssues=[];
+ if(!value||typeof value!=='object'||Array.isArray(value))baseIssues.push('a JSON object');
+ else{
+  if(value.actor!==userId)baseIssues.push('the current Admin identity');
+  if(value.period!==period)baseIssues.push('the selected reporting period');
+  if(!Number.isFinite(Date.parse(value.generatedAt)))baseIssues.push('a valid generation timestamp');
+  if(!date(value.windowStart))baseIssues.push('a valid reporting start date');
+  if(!date(value.windowEnd))baseIssues.push('a valid reporting end date');
+  if(!value.metrics||typeof value.metrics!=='object'||Array.isArray(value.metrics))baseIssues.push('the metrics object');
+  if(!value.trends||typeof value.trends!=='object'||Array.isArray(value.trends))baseIssues.push('the trends object');
+  if(!value.leaderboards||typeof value.leaderboards!=='object'||Array.isArray(value.leaderboards))baseIssues.push('the rankings object');
+ }
+ if(baseIssues.length)throw failure(503,'Analytics response is missing or invalid: '+baseIssues.join(', ')+'.');
  const metricFields=['grossTurnoverMinor','platformFeesMinor','driverEarningsMinor','merchantSalesMinor','activityCount','completedRides','merchantOrders','activeCustomers','newCustomers'];
  for(const field of metricFields)if(value.metrics[field]!==null&&!count(value.metrics[field]))throw failure(503,'An analytics metric was not confirmed.');
  for(const field of ['grossTurnoverMinor','platformFeesMinor','driverEarningsMinor','activityCount']){
