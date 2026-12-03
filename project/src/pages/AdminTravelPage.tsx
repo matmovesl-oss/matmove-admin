@@ -1,3 +1,4 @@
+import FullHistoryExports from '@/components/FullHistoryExports';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
@@ -169,6 +170,10 @@ export function AdminTravelPage() {
       title="Travel on Bus Hub (Freetown ⇄ Accra)"
       subtitle="SLRSA Compliance, Passenger Manifests, Capacity Control & Terminal Activation"
     >
+      <FullHistoryExports items={[
+        {reportId:'travel_bookings',permission:'travel.manifest',filename:'matmove_travel_bookings',title:'Complete travel booking manifest',description:'Passenger manifest fields for staff assigned to Travel Manifest; emergency contacts and passenger addresses are excluded.'},
+      ]}/>
+
       <div className="max-w-6xl space-y-6 mt-4">
         {notice && <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-2xl flex items-center gap-2"><CheckCircle2 size={16} /> {notice}</div>}
         {actionError && <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-2xl font-bold">{actionError}</div>}
