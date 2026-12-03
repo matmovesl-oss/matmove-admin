@@ -108,7 +108,7 @@ test('KYC CSV export retrieves all filtered authorised pages and excludes privat
   assert.match(exportBlock, /p_limit:pageSize/);
   assert.match(exportBlock, /p_offset:offset/);
   assert.match(exportBlock, /const pageSize=100/);
-  assert.match(exportBlock, /data\.total_count!==total/);
+  assert.match(exportBlock, /data\.total_count!==expectedTotal/);
   assert.match(exportBlock, /data\.has_more!==expectedHasMore/);
   assert.match(exportBlock, /seen\.has\(id\)/);
   assert.match(exportBlock, /scope:'filtered'/);
