@@ -234,14 +234,15 @@ export function KycPage() {
         if(!data||!Array.isArray(data.rows)||!Number.isInteger(data.total_count)||data.total_count<0||typeof data.has_more!=='boolean') {
           throw new Error('The KYC export page could not be verified. No CSV was created.');
         }
+        const expectedTotal=total===null?data.total_count:total;
         if(total===null) {
-          total=data.total_count;
-          if(total>100000)throw new Error('This KYC export exceeds the verified 100,000-record limit. No partial CSV was created.');
-        } else if(data.total_count!==total) {
+          total=expectedTotal;
+          if(expectedTotal>100000)throw new Error('This KYC export exceeds the verified 100,000-record limit. No partial CSV was created.');
+        } else if(data.total_count!==expectedTotal) {
           throw new Error('The KYC queue changed while exporting. Refresh and retry; no partial CSV was created.');
         }
         const rows=data.rows as KycSubmission[];
-        if(rows.length>pageSize||(rows.length===0&&offset<total)) {
+        if(rows.length>pageSize||(rows.length===0&&offset<expectedTotal)) {
           throw new Error('The KYC export returned an incomplete page. No partial CSV was created.');
         }
         for(const row of rows) {
@@ -250,7 +251,7 @@ export function KycPage() {
           seen.add(id);collected.push(row);
         }
         const nextOffset=offset+rows.length;
-        const expectedHasMore=nextOffset<total;
+        const expectedHasMore=nextOffset<expectedTotal;
         if(data.has_more!==expectedHasMore)throw new Error('The KYC export page count did not match the authorised result. No partial CSV was created.');
         offset=nextOffset;
         if(!expectedHasMore)break;
