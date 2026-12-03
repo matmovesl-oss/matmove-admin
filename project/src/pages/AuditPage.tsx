@@ -1,3 +1,4 @@
+import FullHistoryExports from '@/components/FullHistoryExports';
 
 import { useMemo,useState,useEffect,useRef,useCallback } from 'react';
 import AdminLayout from '@/components/AdminLayout';
@@ -65,6 +66,11 @@ export default function AuditPage() {
       title="System & Audit Logs"
       subtitle="Unified Admin change history, including customer governance, KYC, staff, Dispatch, Concierge, wallets and operations."
     >
+      <FullHistoryExports items={[
+        {reportId:'logs',permission:'logs',filename:'matmove_system_audit_logs',title:'Complete system audit history',description:'All available system audit records.'},
+        {reportId:'staff_audit',permission:'logs',filename:'matmove_staff_access_audit',title:'Staff access audit history',description:'Recorded staff invitation, permission and removal events.'},
+      ]}/>
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         <StatCard label="Loaded Audit Events" value={count(audit.length)} icon={Activity} tone="indigo" />
         <StatCard label="Loaded High Risk" value={count(riskCounts.high)} icon={ShieldAlert} tone="amber" />
