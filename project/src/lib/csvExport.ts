@@ -26,11 +26,11 @@ export function buildCsv<T>(rows: readonly T[], columns: readonly CsvColumn<T>[]
   return '\ufeff' + lines.join('\r\n') + '\r\n';
 }
 
-export async function exportCsv<T>({userId, section, filename, rows, columns}: {
-  userId: string; section: string; filename: string;
+export async function exportCsv<T>({userId, section, filename, scope = 'displayed', rows, columns}: {
+  userId: string; section: string; filename: string; scope?: 'displayed' | 'filtered';
   rows: readonly T[]; columns: readonly CsvColumn<T>[];
 }): Promise<number> {
-  if (!userId || !rows.length) throw new Error('There are no displayed records to export.');
+  if (!userId || !rows.length) throw new Error('There are no records to export.');
   // Check the current server assignment again at the moment of export. Do not
   // authorize using a role/owner flag supplied by a page or local browser state.
   const response = await adminFetch('/api/admin-staff?view=me');
@@ -41,13 +41,13 @@ export async function exportCsv<T>({userId, section, filename, rows, columns}: {
   if (sessionError || sessionData.session?.user.id !== userId) throw new Error('Your account changed. Reopen this report before exporting.');
   const csv = buildCsv(rows, columns);
   const stem = filename.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 90) || 'matmove-export';
-  const date = new Date().toISOString().replace(/[:.]/g, '-');
+  const date = new Date().toISOString().slice(0, 10);
   const blob = new Blob([csv], {type: 'text/csv;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   try {
     anchor.href = url;
-    anchor.download = `${stem}_displayed_${date}.csv`;
+    anchor.download = scope === 'filtered' ? `${stem}_${date}.csv` : `${stem}_displayed_${date}.csv`;
     document.body.appendChild(anchor);
     anchor.click();
   } finally {

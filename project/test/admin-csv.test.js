@@ -54,7 +54,7 @@ async function browser(fn,{access=owner,sessionUser=user}={}){
 test('Download verifies current assignment and identity, uses a safe CSV filename, and releases browser resources',()=>browser(async h=>{
  const b=await bundle('src/lib/csvExport.ts');try{
   const count=await b.module.exportCsv({userId:user,section:'customers',filename:'../../customer report',rows:[{name:'A'}],columns:[{label:'Name',value:r=>r.name}]});
-  assert.equal(count,1);assert.equal(h.requests,1);assert.equal(h.anchors[0].clicked,true);assert.equal(h.anchors[0].removed,true);assert.match(h.anchors[0].download,/_displayed_.*\.csv$/);assert.doesNotMatch(h.anchors[0].download,/[\/\\]/);
+  assert.equal(count,1);assert.equal(h.requests,1);assert.equal(h.anchors[0].clicked,true);assert.equal(h.anchors[0].removed,true);assert.match(h.anchors[0].download,/_displayed_\d{4}-\d{2}-\d{2}\.csv$/);assert.doesNotMatch(h.anchors[0].download,/[\/\\]/);
   assert.match(await h.blobs[0].text(),/"Name"\r\n"A"/);h.timers.forEach(cb=>cb());assert.deepEqual(h.revoked,['blob:csv-test']);
  }finally{await b.close();}
 }));
@@ -73,7 +73,17 @@ async function withPage(name,fn,{grants=owner,apiError=false,dbError=false}={}){
   const changed=(a,b)=>!a||a.length!==b?.length||a.some((v,j)=>!Object.is(v,b[j]));
   globalThis.__csvHooks={useState(initial){const n=i++;if(!(n in slots))slots[n]={value:typeof initial==='function'?initial():initial};return[slots[n].value,v=>{slots[n].value=typeof v==='function'?v(slots[n].value):v;dirty=true;}];},useRef(initial){const n=i++;if(!(n in slots))slots[n]={current:initial};return slots[n];},useCallback(fn,deps){const n=i++;if(!(n in slots)||changed(slots[n].deps,deps))slots[n]={fn,deps};return slots[n].fn;},useMemo(fn,deps){const n=i++;if(!(n in slots)||changed(slots[n].deps,deps))slots[n]={value:fn(),deps};return slots[n].value;},useEffect(fn,deps){const n=i++,old=slots[n];if(!old||changed(old.deps,deps)){const r={deps,cleanup:old?.cleanup};slots[n]=r;effects.push(()=>{r.cleanup?.();r.cleanup=fn();});}}};
   const customers=[{id:'customer-a',full_name:'Alice Shop',email:'alice@example.com',phone:'+23270000000',role:'merchant',kyc_status:'approved',pin:'SECRET_PIN',id_front_url:'PRIVATE_DOCUMENT'},{id:'customer-b',full_name:'Bintu Rider',email:'bintu@example.com',role:'rider'}];
-  globalThis.__csvDb.from=()=>{const chain={select:()=>chain,in:()=>chain,order:()=>chain,then:(yes,no)=>Promise.resolve(dbError?{data:null,error:{message:'Database offline'}}:{data:customers,error:null}).then(yes,no)};return chain;};
+  const dbRanges=[];
+  const customerRows=[
+    {id:'customer-a',full_name:'Alice Shop',email:'alice@example.com',phone:'+23270000000',role:'merchant',kyc_status:'approved',pin:'SECRET_PIN',id_front_url:'PRIVATE_DOCUMENT',created_at:'2026-11-20T10:00:00Z'},
+    {id:'customer-b',full_name:'Bintu Rider',email:'bintu@example.com',role:'rider',created_at:'2026-11-19T10:00:00Z'},
+    ...Array.from({length:500},(_,index)=>({id:'customer-'+String(index+2).padStart(3,'0'),full_name:'Customer '+String(index+2).padStart(3,'0'),email:'customer'+(index+2)+'@example.com',role:index%2?'rider':'driver',created_at:'2026-11-18T10:00:00Z'}))
+  ];
+  globalThis.__csvDb.from=()=>{let from=0,to=99999;const chain={
+    select:()=>chain,in:()=>chain,lte:()=>chain,order:()=>chain,
+    range:(start,end)=>{from=start;to=end;dbRanges.push([start,end]);return chain;},
+    then:(yes,no)=>Promise.resolve(dbError?{data:null,error:{message:'Database offline'}}:{data:customerRows.slice(from,to+1),error:null}).then(yes,no)
+  };return chain;};
   globalThis.__csvFetch=async(url,options)=>{
    calls.push({url,options});
    if(url==='/api/admin-staff?view=me')return{ok:true,json:async()=>({access:grants})};
@@ -84,7 +94,7 @@ async function withPage(name,fn,{grants=owner,apiError=false,dbError=false}={}){
   function render(){i=0;dirty=false;tree=(b.module[name]||b.module.default)();while(effects.length)effects.shift()();}
   async function settle(){for(let n=0;n<12;n++){if(dirty)render();await new Promise(r=>setImmediate(r));if(n>5&&!dirty)break;}if(dirty)render();}
   const button=label=>{const node=nodes(tree).find(n=>n.type==='button'&&text(n).trim()===label);assert.ok(node,`Missing ${label}: ${text(tree)}`);return node;};
-  const page={...h,calls,settle,button,get text(){return text(tree);},async search(value){const input=nodes(tree).find(n=>n.type==='input');input.props.onChange({target:{value}});await settle();},async filter(value){const select=nodes(tree).find(n=>n.type==='select');select.props.onChange({target:{value}});await settle();},async click(label){const node=button(label);assert.ok(!node.props.disabled);node.props.onClick();await settle();},async exportTwice(){const node=button('Export displayed CSV');assert.ok(!node.props.disabled);node.props.onClick();node.props.onClick();await settle();}};
+  const page={...h,calls,dbRanges,settle,button,get text(){return text(tree);},async search(value){const input=nodes(tree).find(n=>n.type==='input');input.props.onChange({target:{value}});await settle();},async filter(value){const select=nodes(tree).find(n=>n.type==='select');select.props.onChange({target:{value}});await settle();},async click(label){const node=button(label);assert.ok(!node.props.disabled);node.props.onClick();await settle();},async exportTwice(){const node=button('Export filtered CSV');assert.ok(!node.props.disabled);node.props.onClick();node.props.onClick();await settle();}};
   try{await settle();await fn(page);}finally{for(const s of slots)s?.cleanup?.();delete globalThis.__csvHooks;await b.close();}
  },{access:grants});
 }
@@ -93,13 +103,26 @@ test('Customer CSV matches the selected filter, omits private identity/PIN field
  await h.search('Alice');await h.exportTwice();assert.equal(h.blobs.length,1);const csv=await h.blobs[0].text();assert.match(csv,/Alice Shop/);assert.doesNotMatch(csv,/Bintu|SECRET_PIN|PRIVATE_DOCUMENT/);assert.equal(h.calls.filter(c=>c.url==='/api/admin-staff?view=me').length,1);
 }));
 
+
+test('Customer export pages through the complete filtered dataset and uses a date-only filename',()=>withPage('UsersPage',async h=>{
+ await h.click('Export filtered CSV');
+ assert.equal(h.blobs.length,1);
+ assert.deepEqual(h.dbRanges,[[0,499],[500,999]]);
+ const csv=await h.blobs[0].text();
+ assert.match(csv,/Customer 002/);
+ assert.match(csv,/Customer 501/);
+ assert.equal(csv.split(/\r\n/).filter(Boolean).length-1,502);
+ assert.match(h.anchors[0].download,/^matmove_customers_\d{4}-\d{2}-\d{2}\.csv$/);
+ assert.doesNotMatch(csv,/SECRET_PIN|PRIVATE_DOCUMENT/);
+}));
+
 test('Payout and ledger CSV exports preserve filtered statuses, currencies and exact minor-unit amounts',async()=>{
  await withPage('PayoutsPage',async h=>{await h.click('completed');await h.click('Export displayed CSV');const csv=await h.blobs[0].text();assert.match(csv,/payout-a/);assert.doesNotMatch(csv,/payout-b/);assert.match(csv,/"USD","12.34","completed"/);});
  await withPage('TransactionsPage',async h=>{await h.filter('credit');await h.click('Export displayed CSV');const csv=await h.blobs[0].text();assert.match(csv,/txn-a/);assert.doesNotMatch(csv,/txn-b/);assert.match(csv,/"USD","12.34"/);assert.match(h.text,/limited batch/);});
 });
 
 test('Failed or unassigned list pages cannot export cached or unverified records',async()=>{
- await withPage('UsersPage',async h=>{assert.equal(h.button('Export displayed CSV').props.disabled,true);assert.match(h.text,/Retry customers/);assert.equal(h.blobs.length,0);},{dbError:true});
+ await withPage('UsersPage',async h=>{assert.equal(h.button('Export filtered CSV').props.disabled,true);assert.match(h.text,/Retry customers/);assert.equal(h.blobs.length,0);},{dbError:true});
  await withPage('PayoutsPage',async h=>{assert.equal(h.button('Export displayed CSV').props.disabled,true);assert.equal(h.blobs.length,0);},{apiError:true});
  await withPage('TransactionsPage',async h=>{assert.equal(h.button('Export displayed CSV').props.disabled,true);assert.equal(h.blobs.length,0);},{grants:{...owner,is_owner:false,permissions:['customers']}});
 });
