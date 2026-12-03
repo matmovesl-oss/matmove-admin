@@ -52,7 +52,19 @@ export async function loadReportInsights(userId:string,period:ReportPeriod,signa
  };
  const series=(value:unknown,check:(point:any)=>boolean)=>Array.isArray(value)&&value.length===expected&&value.every(check);
  const base=(point:any)=>point&&validDate(point.date);
- if(body.period!==period||!Number.isFinite(Date.parse(body.generatedAt))||!validDate(body.windowStart)||!validDate(body.windowEnd)||!body.metrics||!body.trends||!body.leaderboards)throw new Error('Analytics response was not confirmed.');
+ const baseIssues:string[]=[];
+ if(!body||typeof body!=='object'||Array.isArray(body))baseIssues.push('a JSON object');
+ else{
+  if(body.actor!==userId)baseIssues.push('the current Admin identity');
+  if(body.period!==period)baseIssues.push('the selected reporting period');
+  if(!Number.isFinite(Date.parse(body.generatedAt)))baseIssues.push('a valid generation timestamp');
+  if(!validDate(body.windowStart))baseIssues.push('a valid reporting start date');
+  if(!validDate(body.windowEnd))baseIssues.push('a valid reporting end date');
+  if(!body.metrics||typeof body.metrics!=='object'||Array.isArray(body.metrics))baseIssues.push('the metrics object');
+  if(!body.trends||typeof body.trends!=='object'||Array.isArray(body.trends))baseIssues.push('the trends object');
+  if(!body.leaderboards||typeof body.leaderboards!=='object'||Array.isArray(body.leaderboards))baseIssues.push('the rankings object');
+ }
+ if(baseIssues.length)throw new Error('Analytics response is missing or invalid: '+baseIssues.join(', ')+'.');
  const metricKeys=['grossTurnoverMinor','platformFeesMinor','driverEarningsMinor','merchantSalesMinor','activityCount','completedRides','merchantOrders','activeCustomers','newCustomers'];
  if(metricKeys.some(key=>body.metrics[key]!==null&&!validCount(body.metrics[key])))throw new Error('Analytics metrics were not confirmed.');
  if(body.trends.bookings!==null&&!series(body.trends.bookings,p=>base(p)&&validCount(p.total)&&validCount(p.completed)&&validCount(p.cancelled)))throw new Error('Booking chart data was not confirmed.');

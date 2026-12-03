@@ -121,3 +121,14 @@ test('Reports provides a visual performance report alongside the independent CSV
  assert.match(styles,/mm-admin-page-enter/);
  assert.match(styles,/prefers-reduced-motion/);
 });
+
+
+test('analytics response failures identify the missing server contract fields without exposing records',async()=>{
+ const {call}=harness({insights:{actor,period:'daily',generatedAt:'invalid',windowStart:'bad',windowEnd:'bad',metrics:null,trends:null,leaderboards:null}});
+ const response=await call({period:'daily'});
+ assert.equal(response.code,503);
+ assert.match(response.body.error,/valid generation timestamp/);
+ assert.match(response.body.error,/valid reporting start date/);
+ assert.match(response.body.error,/metrics object/);
+ assert.ok(!JSON.stringify(response.body).includes('Customer One'));
+});
