@@ -1,3 +1,4 @@
+import FullHistoryExports from '@/components/FullHistoryExports';
 
 import {exportCompleteCsv} from '@/lib/csvExport';
 
@@ -424,6 +425,10 @@ export function FinancialsPage() {
       title="Financial & Wallet Control Center"
       subtitle="Monime is the balance source of truth; local wallet rows provide account links and freeze controls."
     >
+      <FullHistoryExports items={[
+        {reportId:'wallets',permission:'financials',filename:'matmove_wallet_accounts',title:'Complete wallet account history',description:'Database wallet links and cached balances; not live Monime balances.'},
+      ]}/>
+
       
       <div className="mt-6 space-y-5">
         <div className="flex flex-wrap gap-3">
