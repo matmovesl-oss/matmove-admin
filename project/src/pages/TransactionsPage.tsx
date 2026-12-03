@@ -1,5 +1,6 @@
 
 import {exportCsv, providerAmount} from '@/lib/csvExport';
+import FullHistoryExports from '@/components/FullHistoryExports';
 import {useAdminAccess,canAccess} from '@/lib/adminAccess';
 
 import {adminFetch} from '@/lib/adminFetch';
@@ -137,6 +138,11 @@ export function TransactionsPage() {
         {exportError&&<p role="alert" className="w-full text-sm text-red-800">{exportError}</p>}
         {exportNotice&&<p role="status" className="w-full text-sm text-emerald-800">{exportNotice}</p>}
       </section>
+      <FullHistoryExports items={[
+        {reportId:'payments',permission:'transactions',filename:'matmove_application_payments',title:'Application payment history',description:'All recorded application payment rows from the MatMove database.'},
+        {reportId:'ride_payments',permission:'transactions',filename:'matmove_ride_payment_states',title:'Ride payment history',description:'All recorded ride payment states, fare splits and fee entries.'},
+        {reportId:'merchant_payments',permission:'transactions',filename:'matmove_merchant_checkouts',title:'Merchant checkout history',description:'All recorded merchant checkout and delivery payment rows.'},
+      ]}/>
       <section aria-label="Monime webhook manual review queue" className="my-5 space-y-4 rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

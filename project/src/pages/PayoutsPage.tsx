@@ -1,5 +1,6 @@
 
 import {exportCsv, providerAmount} from '@/lib/csvExport';
+import FullHistoryExports from '@/components/FullHistoryExports';
 import {useAdminAccess,canAccess} from '@/lib/adminAccess';
 
 import {adminFetch} from '@/lib/adminFetch';
@@ -89,6 +90,10 @@ export function PayoutsPage() {
         {exportError&&<p role="alert" className="w-full text-sm text-red-800">{exportError}</p>}
         {exportNotice&&<p role="status" className="w-full text-sm text-emerald-800">{exportNotice}</p>}
       </section>
+      <FullHistoryExports items={[
+        {reportId:'payouts',permission:'payouts',filename:'matmove_payout_requests',title:'Payout request history',description:'All database-recorded payout requests and their recorded states.'},
+        {reportId:'withdrawals',permission:'payouts',filename:'matmove_withdrawal_requests',title:'Withdrawal request history',description:'All database-recorded withdrawal requests and processing states.'},
+      ]}/>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6 mt-6">
         <StatCard label="Loaded pending payouts" value={loading ? 'Loading…' : apiError ? 'Check connection' : String(stats.pending)} icon={Clock} tone="amber" />
         <StatCard label="Pending SLE" value={loading ? 'Loading…' : apiError ? 'Check connection' : !stats.pendingSleKnown ? 'Check payout amounts' : `SLE ${stats.pendingSle.toLocaleString(undefined, { minimumFractionDigits: 2 })}`} icon={Banknote} tone="indigo" />

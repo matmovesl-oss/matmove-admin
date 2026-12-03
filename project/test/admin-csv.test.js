@@ -5,6 +5,7 @@ import {build} from 'esbuild';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {readFile} from 'node:fs/promises';
 const user='2b08533c-30d5-4714-9f8d-a62f2de22a3e';
 const owner={id:user,is_active:true,is_owner:true,permissions:[]};
 function nodes(n){if(!n||typeof n!=='object')return[];if(Array.isArray(n))return n.flatMap(nodes);return[n,...nodes(n.props?.children)];}
@@ -125,4 +126,33 @@ test('Failed or unassigned list pages cannot export cached or unverified records
  await withPage('UsersPage',async h=>{assert.equal(h.button('Export filtered CSV').props.disabled,true);assert.match(h.text,/Retry customers/);assert.equal(h.blobs.length,0);},{dbError:true});
  await withPage('PayoutsPage',async h=>{assert.equal(h.button('Export displayed CSV').props.disabled,true);assert.equal(h.blobs.length,0);},{apiError:true});
  await withPage('TransactionsPage',async h=>{assert.equal(h.button('Export displayed CSV').props.disabled,true);assert.equal(h.blobs.length,0);},{grants:{...owner,is_owner:false,permissions:['customers']}});
+});
+
+
+test('gateway payment and payout screens distinguish limited provider exports from complete database histories',async()=>{
+ const [component,transactions,payouts,reports,csv]=await Promise.all([
+  readFile('src/components/FullHistoryExports.tsx','utf8'),
+  readFile('src/pages/TransactionsPage.tsx','utf8'),
+  readFile('src/pages/PayoutsPage.tsx','utf8'),
+  readFile('src/lib/adminReports.ts','utf8'),
+  readFile('src/lib/csvExport.ts','utf8')
+ ]);
+ assert.match(component,/loadReportCatalog/);
+ assert.match(component,/report\.available/);
+ assert.match(component,/loadCompleteReport/);
+ assert.match(component,/exportCompleteCsv/);
+ assert.match(component,/canAccess\(access,item\.permission\)/);
+ assert.match(component,/active\.current\?\.abort\(\)/);
+ assert.match(component,/complete database history/i);
+ assert.match(transactions,/reportId:'payments'/);
+ assert.match(transactions,/reportId:'ride_payments'/);
+ assert.match(transactions,/reportId:'merchant_payments'/);
+ assert.match(transactions,/Gateway results are a limited batch/);
+ assert.match(payouts,/reportId:'payouts'/);
+ assert.match(payouts,/reportId:'withdrawals'/);
+ assert.match(payouts,/Gateway results are a limited batch/);
+ assert.match(reports,/page\.complete\?page\.cursor!==null/);
+ assert.match(reports,/if\(page\.complete\)\{await identity\(userId\)/);
+ assert.match(csv,/report\.complete!==true/);
+ assert.match(csv,/canAdminAccess\(body\.access,section\)/);
 });
