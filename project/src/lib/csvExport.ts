@@ -26,7 +26,7 @@ export function buildCsv<T>(rows: readonly T[], columns: readonly CsvColumn<T>[]
   return '\ufeff' + lines.join('\r\n') + '\r\n';
 }
 
-export async function exportCsv<T>({userId, section, filename, rows, columns}: {
+export async function exportCsv<T>({userId, section, filename, scope = 'displayed', rows, columns}: {
   userId: string; section: string; filename: string; scope?: 'displayed' | 'filtered';
   rows: readonly T[]; columns: readonly CsvColumn<T>[];
 }): Promise<number> {
