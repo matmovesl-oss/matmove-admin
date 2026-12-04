@@ -17,7 +17,7 @@ export default function LoginPage({recoveryError=''}:{recoveryError?:string}){
     if(r.error)throw r.error;
     if(mounted.current&&epoch.current===token)setNotice('If this email has an account, a password reset link has been requested. Check your inbox and spam folder. Open the newest link to continue.');
    }else{
-    const r=await supabase.auth.signInWithPassword({email:address,password});if(r.error)throw r.error;
+    const r=await supabase.auth.signInWithPassword({email:address,password});if(r.error)throw r.error;window.location.replace('/');
    }
   }catch{if(mounted.current&&epoch.current===token)setError(mode==='reset'?'The reset request could not be confirmed. Please wait before trying again.':'Unable to sign in. Check your work email and password. If password setup was not completed, use Forgot password to create a new password that meets the MatMove security requirements.');}
   finally{mutex.current=false;if(mounted.current&&epoch.current===token)setBusy(false);}
