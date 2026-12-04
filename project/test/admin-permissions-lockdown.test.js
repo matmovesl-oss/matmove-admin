@@ -31,3 +31,9 @@ test('owner status cannot override removal or inactivity', () => {
   assert.equal(canAdminAccess({ is_owner: true, is_active: false, removed_at: null }, 'staff'), false);
   assert.equal(canAdminAccess({ is_owner: true, is_active: true, removed_at: '2026-11-01T00:00:00Z' }, 'staff'), false);
 });
+
+test('Order Management is a separately assignable staff permission', () => {
+  const staff = { id: 'user-orders', is_active: true, removed_at: null, is_owner: false, permissions: ['orders'] };
+  assert.equal(canAdminAccess(staff, 'orders'), true);
+  assert.equal(canAdminAccess(staff, 'financials'), false);
+});
