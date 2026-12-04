@@ -35,7 +35,7 @@ export default function StaffPasswordPage({onComplete,userId,mode='invite'}:{onC
    await verified(current.id);if(!mounted.current||actor.current!==expected)return;
    if(mode==='recovery'){
     const signedOut=await supabase.auth.signOut({scope:'local'});if(signedOut.error)throw new Error('Your password was saved, but sign-out was not confirmed. Select Sign out, then return to Admin sign in.');
-    window.location.replace('/');return;
+    window.location.replace('/login');return;
    }
    await onComplete();
   }catch(e){if(mounted.current&&actor.current===expected)setError(e instanceof Error?e.message:'Unable to complete password setup.');}
