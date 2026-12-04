@@ -64,6 +64,10 @@ type KycSubmission = {
   rejection_reason: string | null;
   submitted_at: string | null;
   created_at: string | null;
+  review_version: number;
+  details: Record<string, unknown> | null;
+  national_id_verified?: boolean;
+  masked_national_id?: string | null;
   profile: Profile | null;
 };
 
@@ -149,6 +153,7 @@ export function KycPage() {
   const [selected, setSelected] = useState<KycSubmission | null>(null);
   const [decision, setDecision] = useState<KycDecision>('approved');
   const [reason, setReason] = useState('');
+  const [nationalId, setNationalId] = useState('');
 
   useEffect(()=>{
     const timer=window.setTimeout(()=>setDebouncedSearch(search),300);
@@ -302,6 +307,7 @@ export function KycPage() {
         ? ''
         : submission.rejection_reason || ''
     );
+    setNationalId('');
   };
 
   const closeReview = () => {
@@ -309,6 +315,7 @@ export function KycPage() {
 
     setSelected(null);
     setReason('');
+    setNationalId('');
     setDecision('approved');
   };
 
@@ -338,17 +345,29 @@ export function KycPage() {
       const {data:session,error:sessionError}=await supabase.auth.getSession();
       if(sessionError)throw sessionError;
       if(!valid()||session.session?.user.id!==access?.id)throw new Error('Session changed. Sign in again before reviewing.');
+      if (decision === 'approved') {
+        if (nationalId.trim().length < 5) throw new Error('Enter the National ID exactly as shown on the submitted card before approving.');
+        const {data: identityReceipt, error: identityError} = await supabase.rpc('matmove_admin_record_verified_identity', {
+          p_profile: selected.profile_id,
+          p_submission: selected.submission_id,
+          p_national_id: nationalId.trim()
+        });
+        if (identityError) throw identityError;
+        if (identityReceipt?.success !== true || identityReceipt?.verified !== true) {
+          throw new Error('The National ID verification record was not confirmed.');
+        }
+      }
       const {data, error: updateError} = await supabase.rpc('matmove_review_customer_kyc', {
         p_profile: selected.profile_id,
         p_submission: selected.submission_id,
-        p_expected_version: selected.profile?.kyc_review_version ?? 0,
+        p_expected_version: selected.review_version ?? 0,
         p_decision: decision,
         p_reason: decision === 'approved' ? '' : reason.trim()
       });
       if (updateError) throw updateError;
       if (data?.success !== true) throw new Error('KYC review was not confirmed. Refresh before retrying.');
       if(!valid())return;
-      setSelected(null); setReason(''); setDecision('approved');
+      setSelected(null); setReason(''); setNationalId(''); setDecision('approved');
       await loadSubmissions(true);
     } catch (err: any) {
       if(valid())setError(err?.message || 'Unable to complete the KYC review.');
@@ -358,6 +377,7 @@ export function KycPage() {
   };
 
   const profile = selected?.profile ?? null;
+  const applicationDetails = selected?.details ?? {};
 
   if(!allowed)return <AdminLayout title="KYC Review"><p role="alert" className="p-6">Access denied.</p></AdminLayout>;
 
@@ -598,6 +618,9 @@ export function KycPage() {
                       label="Current KYC status"
                       value={profile?.kyc_status || '—'}
                     />
+                    <Info label="Identity document type" value={String(applicationDetails.idType || 'National ID')} />
+                    <Info label="ID issuing country" value={String(applicationDetails.idIssuingCountry || 'Sierra Leone')} />
+                    <Info label="ID expiry date" value={String(applicationDetails.idExpiryDate || '—')} />
                   </div>
                 </section>
 
@@ -609,15 +632,15 @@ export function KycPage() {
                     <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 p-4 md:grid-cols-3 bg-slate-50">
                       <Info
                         label="Vehicle type"
-                        value={profile?.vehicle_type || '—'}
+                        value={String(applicationDetails.vehicleType || profile?.vehicle_type || '—')}
                       />
                       <Info
                         label="Plate number"
-                        value={profile?.plate_number || '—'}
+                        value={String(applicationDetails.plateNumber || profile?.plate_number || '—')}
                       />
                       <Info
                         label="Driver license"
-                        value={profile?.driver_license_no || '—'}
+                        value={String(applicationDetails.driverLicenseNumber || profile?.driver_license_no || '—')}
                       />
                     </div>
                   </section>
@@ -631,15 +654,24 @@ export function KycPage() {
                     <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 p-4 md:grid-cols-3 bg-slate-50">
                       <Info
                         label="Business name"
-                        value={profile?.business_name || '—'}
+                        value={String(applicationDetails.businessName || profile?.business_name || '—')}
                       />
                       <Info
                         label="Business type"
-                        value={profile?.business_type || '—'}
+                        value={String(applicationDetails.businessType || profile?.business_type || '—')}
                       />
-                      <Info label="Tax ID" value={profile?.tax_id || '—'} />
+                      <Info label="Business registration number" value={String(applicationDetails.businessRegNumber || profile?.tax_id || '—')} />
+                      <Info label="Business address" value={String(applicationDetails.businessAddress || '—')} />
+                      <Info label="Authorised representative" value={String(applicationDetails.authRepName || '—')} />
                     </div>
                   </section>
+                )}
+
+                {applicationDetails.requiresDocumentReupload === true && (
+                  <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                    <strong className="block">Legacy KYC — documents must be re-uploaded</strong>
+                    <span>{String(applicationDetails.legacyReviewNotice || 'The older document references could not be verified in private storage. Request new National ID front and back, a selfie, and the required role documents before approval.')}</span>
+                  </div>
                 )}
 
                 <section>
@@ -692,6 +724,17 @@ export function KycPage() {
                     Admin Decision
                   </h3>
 
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="matmove-verified-national-id" className="text-sm font-bold text-slate-800">National ID number verified against the uploaded card</label>
+                      {selected.national_id_verified && selected.masked_national_id && <span className="text-xs font-semibold text-emerald-700">Previously recorded: {selected.masked_national_id}</span>}
+                    </div>
+                    <input id="matmove-verified-national-id" type="text" inputMode="text" autoComplete="off" spellCheck={false}
+                      value={nationalId} onChange={event => setNationalId(event.target.value)}
+                      placeholder="Enter National ID as printed on the card"
+                      className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+                    <p className="mt-2 text-xs text-slate-500">Required for approval. The value is encrypted in the restricted identity store and is not added to the customer profile or ordinary KYC response.</p>
+                  </div>
                   <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
                     <DecisionButton
                       active={decision === 'approved'}
@@ -742,7 +785,8 @@ export function KycPage() {
                   onClick={() => void submitDecision()}
                   disabled={
                     actionLoading ||
-                    (decision !== 'approved' && !reason.trim())
+                    (decision !== 'approved' && !reason.trim()) ||
+                    (decision === 'approved' && nationalId.trim().length < 5)
                   }
                   className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
                 >
