@@ -33,11 +33,12 @@ test('Admin UI bypasses MFA gate but retains password login and session timeout 
  const app=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8');
  const login=await readFile(new URL('../src/pages/LoginPage.tsx',import.meta.url),'utf8');
  const security=await readFile(new URL('../src/pages/AdminSecurityPage.tsx',import.meta.url),'utf8');
- assert.doesNotMatch(app,/workspace="admin" onVerified=\{startAdminSession\}/);
+ assert.doesNotMatch(app,/StaffMfaGate|auth\.mfa|Authenticator|TOTP/i);
  assert.match(app,/matmove_admin_session_touch/);assert.match(app,/matmove_admin_session_valid/);
+ assert.match(app,/matmove_fleet_manager_me/);assert.match(app,/matmove_fleet_session_touch/);
  assert.match(app,/13\*60\*1000/);assert.match(app,/15\*60\*1000/);
  assert.match(login,/signInWithPassword/);assert.match(login,/autoComplete="email"/);
- assert.doesNotMatch(security,/auth\.mfa|register.*authenticator|TOTP|one-time-code/i);
+ assert.doesNotMatch(security,/auth\.mfa|passkey|authenticator|TOTP|one-time-code/i);
 });
 test('database migration removes AAL2/TOTP checks but preserves staff and session registry validation',async()=>{
  const migration=await readFile(new URL('../supabase/migrations/20261129190000_matmove_admin_password_only_sessions_v1.sql',import.meta.url),'utf8');

@@ -44,7 +44,6 @@ import LoginPage from './pages/LoginPage';
 
 import {AdminAccessContext,canAccess,homeFor,sections,type AdminAccess} from './lib/adminAccess';
 import AdminLayout from './components/AdminLayout';
-import StaffMfaGate from './components/StaffMfaGate';
 
 function AdminSyncScreen({label='Preparing your secure workspace…'}:{label?:string}) {
  return (
@@ -238,6 +237,7 @@ function AuthenticatedWorkspace({session,recovery,onRecoveryDone}:{session:any;r
  const [message,setMessage]=useState('');
  const [retry,setRetry]=useState(0);
  const [adminSessionReady,setAdminSessionReady]=useState(false);
+ const [fleetSessionReady,setFleetSessionReady]=useState(false);
 
  useEffect(()=>{
   let live=true;
@@ -269,24 +269,38 @@ function AuthenticatedWorkspace({session,recovery,onRecoveryDone}:{session:any;r
  },[session.user.id,retry]);
  useEffect(()=>{if(workspace!=='admin')return;let live=true;void (async()=>{const result=await supabase.rpc('matmove_admin_session_touch',{p_device_label:adminDeviceLabel(),p_user_agent:typeof navigator!=='undefined'?navigator.userAgent:''});if(!live)return;if(result.error){setMessage(result.error.message||'Admin session could not be registered. Access remains blocked.');setWorkspace('denied');return;}setAdminSessionReady(true);})();return()=>{live=false;};},[workspace,session.user.id]);
  async function startFleetSession(){
-  const membership=await supabase.rpc('matmove_fleet_manager_me');
-  if(membership.error)throw new Error('Fleet Manager membership could not be checked.');
-  // Brand-new invitees set their own password in the Fleet workspace before
-  // their first registry session is created.
-  if(membership.data?.requiresPasswordSetup===true)return;
-  const result=await supabase.rpc('matmove_fleet_session_touch',{
-   p_device_label:adminDeviceLabel(),
-   p_user_agent:typeof navigator!=='undefined'?navigator.userAgent:'',
-  });
-  if(result.error)throw new Error(result.error.message||'Fleet Manager session could not be registered. Access remains blocked.');
- }
+   const membership=await supabase.rpc('matmove_fleet_manager_me');
+   if(membership.error)throw new Error('Fleet Manager membership could not be checked.');
+   // New invitees set their own password before their first Fleet session.
+   if(membership.data?.requiresPasswordSetup===true)return;
+   const result=await supabase.rpc('matmove_fleet_session_touch',{
+    p_device_label:adminDeviceLabel(),
+    p_user_agent:typeof navigator!=='undefined'?navigator.userAgent:'',
+   });
+   if(result.error)throw new Error(result.error.message||'Fleet Manager session could not be registered. Access remains blocked.');
+  }
+  useEffect(()=>{
+   if(workspace!=='fleet'){setFleetSessionReady(false);return;}
+   let live=true;
+   void startFleetSession().then(()=>{
+    if(live)setFleetSessionReady(true);
+   }).catch(error=>{
+    if(live){
+     setMessage(error instanceof Error?error.message:'Fleet Manager session could not be registered.');
+     setWorkspace('denied');
+    }
+   });
+   return()=>{live=false;};
+  },[workspace,session.user.id]);
 
  if(workspace==='checking')return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">Checking your MatMove workspace…</div>;
  if(workspace==='denied')return <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4"><section className="w-full max-w-lg rounded-2xl border bg-white p-6 shadow-xl"><h1 className="text-xl font-bold text-slate-950">Workspace access unavailable</h1><p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-900">{message}</p><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={()=>setRetry(value=>value+1)} className="min-h-11 rounded-xl bg-emerald-700 px-4 font-bold text-white">Retry access check</button><button type="button" onClick={()=>void supabase.auth.signOut({scope:'local'})} className="min-h-11 rounded-xl border px-4 font-semibold">Sign out</button></div></section></div>;
 
  if(workspace==='admin')return adminSessionReady?<AdminSessionGuard><Console key={session.user.id} session={session} recovery={recovery} onRecoveryDone={onRecoveryDone}/></AdminSessionGuard>:<AdminSyncScreen label="Registering your Admin session…"/>;
 
- return <StaffMfaGate key={session.user.id} userId={session.user.id} workspace="fleet" onVerified={startFleetSession}><Suspense fallback={<AdminSyncScreen label="Preparing your Fleet Manager workspace…"/>}><FleetManagerConsole recovery={recovery} onRecoveryDone={onRecoveryDone}/></Suspense></StaffMfaGate>;
+ return fleetSessionReady
+   ? <Suspense fallback={<AdminSyncScreen label="Preparing your Fleet Manager workspace…"/>}><FleetManagerConsole recovery={recovery} onRecoveryDone={onRecoveryDone}/></Suspense>
+   : <AdminSyncScreen label="Registering your Fleet Manager session…"/>;
 }
 
 export default function App(){

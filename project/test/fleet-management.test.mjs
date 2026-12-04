@@ -103,19 +103,17 @@ test('inviting an existing MatMove account grants only a fleet membership and do
   assert.equal(tableOps.some(op=>op.table==='profiles'&&['update','upsert','insert','delete'].includes(op.op)),false);
 });
 
-test('Fleet Manager workspace cannot fall through to the Admin Console and is protected by the fleet TOTP gate',async()=>{
+test('Fleet Manager workspace uses password-only sign-in and remains protected by fleet membership and session checks',async()=>{
   const app=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8');
-  const gate=await readFile(new URL('../src/components/StaffMfaGate.tsx',import.meta.url),'utf8');
   const ownerPage=await readFile(new URL('../src/pages/FleetManagementPage.tsx',import.meta.url),'utf8');
   const managerPage=await readFile(new URL('../src/pages/FleetManagerConsole.tsx',import.meta.url),'utf8');
   assert.match(app,/matmove_admin_me/);
   assert.match(app,/matmove_fleet_manager_me/);
-  assert.match(app,/workspace="fleet"/);
+  assert.match(app,/fleetSessionReady/);
+  assert.match(app,/matmove_fleet_session_touch/);
   assert.match(app,/if\(workspace==='admin'\)/);
   assert.match(app,/FleetManagerConsole/);
-  assert.match(gate,/workspace\?: 'admin' \| 'fleet'/);
-  assert.match(gate,/matmove_fleet_manager_me/);
-  assert.match(gate,/method\?\.method === 'totp'/);
+  assert.doesNotMatch(app,/StaffMfaGate|auth\.mfa|TOTP|Authenticator/i);
   assert.match(ownerPage,/if\(!access\?\.is_owner\)/);
   assert.match(ownerPage,/api\/admin-staff\?view=fleet/);
   assert.match(managerPage,/matmove_fleet_session_valid/);
