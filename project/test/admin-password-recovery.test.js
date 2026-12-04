@@ -56,7 +56,7 @@ test('12-digit-only and short passwords stop before Auth writes; valid strong pa
  h.passwords('123456789012');await h.settle();await h.submit();await h.settle();assert.equal(h.calls.update.length,0);assert.match(h.text,/12-digit-only password is not accepted/);
  h.passwords('short');await h.settle();await h.submit();await h.settle();assert.equal(h.calls.update.length,0);
  h.passwords('MatMove!Secure2026','MatMove!Secure2027');await h.settle();await h.submit();await h.settle();assert.equal(h.calls.update.length,0);assert.match(h.text,/do not match/);
- h.passwords('MatMove!Secure2026');await h.settle();const work=h.submit();h.submit();await work;await h.settle();assert.equal(h.calls.update.length,1);assert.equal(h.calls.complete,0);assert.deepEqual(h.calls.assign,['/login']);assert.equal(h.calls.rpc.length,0);assert.doesNotMatch(h.text,/MatMove!Secure2026/);
+ h.passwords('MatMove!Secure2026');await h.settle();const work=h.submit();h.submit();await work;await h.settle();assert.equal(h.calls.update.length,1);assert.equal(h.calls.complete,0);assert.deepEqual(h.calls.assign,['/']);assert.equal(h.calls.rpc.length,0);assert.doesNotMatch(h.text,/MatMove!Secure2026/);
 }));
 test('Removed staff and changed sessions cannot submit a new password',async()=>{
  for(const kind of ['removed','identity'])await harness('src/pages/StaffPasswordPage.tsx',async h=>{
@@ -104,4 +104,5 @@ test('Supabase password-policy 422 is translated into actionable requirements an
 test('Admin sign-in uses the staff email and the password saved through Supabase Auth',()=>harness('src/pages/LoginPage.tsx',async h=>{
  h.input('email','staff@example.com');await h.settle();h.input('password','MatMove!Secure2026');await h.settle();await h.submit();await h.settle();
  assert.equal(h.calls.login.length,1);assert.deepEqual(h.calls.login[0][0],{email:'staff@example.com',password:'MatMove!Secure2026'});
+ assert.deepEqual(h.calls.assign,['/']);
 }));
