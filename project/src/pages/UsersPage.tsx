@@ -141,11 +141,25 @@ export default function UsersPage() {
         if(data.length<pageSize)break;
         offset+=pageSize;
       }
-      const filtered=collected.filter(user=>{
+      const roleSummaries:Record<string,{activeRole?:string;roles?:Array<{role:string;kycStatus:string;isActive:boolean}>}>={};
+      for(let index=0;index<collected.length;index+=1000){
+        const ids=collected.slice(index,index+1000).map(user=>user.id).filter((id:string)=>typeof id==='string'&&id.length>0);
+        if(!ids.length)continue;
+        const {data:summaryData,error:summaryError}=await supabase.rpc('matmove_admin_customer_role_summaries',{p_profile_ids:ids});
+        if(summaryError)throw summaryError;
+        if(summaryData&&typeof summaryData==='object'&&!Array.isArray(summaryData))Object.assign(roleSummaries,summaryData);
+      }
+      const enriched=collected.map(user=>{
+        const summary=roleSummaries[user.id];
+        const memberships=Array.isArray(summary?.roles)?summary.roles:[];
+        return {...user,activeRole:summary?.activeRole||user.role,roleMemberships:memberships};
+      });
+      const filtered=enriched.filter(user=>{
         const matchesSearch=!term||[user.full_name,user.first_name,user.last_name,user.email,user.phone,user.phone_number,user.oname_id]
           .some(value=>String(value||'').toLowerCase().includes(term));
         const matchesRole=selectedRole==='all'||
-          (selectedRole==='payroll'?user.is_payroll_staff===true:user.role===selectedRole);
+          (selectedRole==='payroll'?user.is_payroll_staff===true:
+            user.role===selectedRole||user.roleMemberships?.some((membership:any)=>membership.role===selectedRole));
         return matchesSearch&&matchesRole;
       });
       if(!filtered.length)throw new Error('No customer records match the current filters.');
