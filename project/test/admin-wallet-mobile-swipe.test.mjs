@@ -9,9 +9,11 @@ test('Admin wallet overview uses a touch-first snap carousel on phones and a nor
  assert.match(page,/aria-label="Wallet summaries: swipe horizontally on smaller screens"/);
  assert.match(css,/\.mm-wallet-summary-swiper\s*\{/);
  assert.match(css,/scroll-snap-type:x mandatory/);
- assert.match(css,/scroll-snap-align:start/);
+ assert.match(css,/scroll-snap-align:center/);
+ assert.match(css,/scroll-snap-stop:always/);
+ assert.match(css,/overscroll-behavior-x:contain/);
  assert.match(css,/-webkit-overflow-scrolling:touch/);
- assert.match(css,/flex:0 0 min\(80vw,290px\)/);
- assert.match(css,/@media \(max-width: 767px\)/);
+ assert.match(css,/flex:0 0 min\(78vw,320px\)/);
+ assert.match(css,/max-width:\s*767px/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });

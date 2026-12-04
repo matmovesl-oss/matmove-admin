@@ -4,7 +4,7 @@ import {useAdminAccess,canAccess} from '@/lib/adminAccess';
 import AdminLayout from '@/components/AdminLayout';
 type Service={id:string;slug:string;title:string;category:string;description:string;price_label:string;price_sle:number|null;price_usd:number|null;is_active:boolean;display_order:number;version:number;deleted_at:string|null};
 const blank=():Service=>({id:crypto.randomUUID(),slug:'',title:'',category:'',description:'',price_label:'',price_sle:null,price_usd:null,is_active:true,display_order:0,version:0,deleted_at:null});
-const rentalDraft=():Service=>({...blank(),slug:'vehicle-rental',title:'Vehicle Rental',category:'Rental',description:'Enquire about vehicle rental availability. MatMove Concierge will confirm the vehicle, dates, price and terms before a booking is accepted.',price_label:'Quote on enquiry',is_active:false});
+const rentalDraft=():Service=>({...blank(),slug:'vehicle-rental',title:'Vehicle Rental',category:'Rental',description:'Enquire about vehicle rental availability. MatMove Concierge will confirm the vehicle, dates, price and terms before a booking is accepted.',price_label:'Quote on enquiry',is_active:true});
 const servicePrices=(s:Service)=>[s.price_sle!==null?'SLE '+Number(s.price_sle).toFixed(2):'',s.price_usd!==null?'USD '+Number(s.price_usd).toFixed(2):''].filter(Boolean).join(' · ')||s.price_label;
 export default function ConciergePage(){
  const a=useAdminAccess(),actor=a?.id,allowed=canAccess(a,'concierge'),stamp=JSON.stringify([actor,allowed,a?.permissions]),current=useRef(stamp);current.current=stamp;

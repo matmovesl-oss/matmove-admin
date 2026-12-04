@@ -460,30 +460,38 @@ body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
 
 /* Wallet summary cards become a touch-first horizontal carousel on compact screens. */
 .mm-wallet-summary-swiper {
-  min-width: 0;
-  scroll-behavior: smooth;
-  scrollbar-width: none;
+  min-width:0;
+  scroll-behavior:smooth;
+  scrollbar-width:none;
+  overscroll-behavior-x:contain;
 }
 .mm-wallet-summary-swiper::-webkit-scrollbar { display:none; }
-@media (max-width: 767px) {
+.mm-wallet-summary-swiper > * { min-width:0; }
+@media (max-width:767px) {
   .mm-wallet-summary-swiper {
     display:flex !important;
     gap:12px !important;
     overflow-x:auto;
     overflow-y:hidden;
-    padding:2px 2px 12px;
+    padding:4px 4px 14px;
     scroll-snap-type:x mandatory;
-    scroll-padding-inline:2px;
-    overscroll-behavior-inline:contain;
+    scroll-padding-inline:4px;
+    overscroll-behavior-x:contain;
     -webkit-overflow-scrolling:touch;
     touch-action:pan-x pan-y;
+    scrollbar-width:none;
   }
   .mm-wallet-summary-swiper > * {
-    flex:0 0 min(80vw,290px);
+    flex:0 0 min(78vw,320px);
     min-width:0;
-    scroll-snap-align:start;
+    scroll-snap-align:center;
     scroll-snap-stop:always;
   }
+  .mm-wallet-summary-swiper > *:first-child { scroll-snap-align:start; }
+}
+.mm-wallet-summary-swiper:focus-visible { outline:2px solid rgba(32,133,190,.55); outline-offset:4px; }
+@media (prefers-reduced-motion:reduce) {
+  .mm-wallet-summary-swiper { scroll-behavior:auto; }
 }
 .mm-admin-password-page {
   background:
