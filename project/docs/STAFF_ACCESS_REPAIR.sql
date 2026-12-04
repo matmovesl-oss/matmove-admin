@@ -41,7 +41,7 @@ from public.admins a join auth.users u on u.id=a.id on conflict(id) do nothing;
 -- The owner email was supplied by the business owner for this repair.
 -- Resolve it against confirmed Supabase Auth identities. Never use profile.role.
 do $owner$
-declare v_owner uuid; v_count integer; v_all jsonb := '["dashboard","dispatch","concierge","travel.overview","travel.manifest","travel.boarding","travel.payments","events.overview","events.sales","events.checkin","pricing","kyc","customers","account-deletions","financials","special","transactions","payouts","games.overview","games.players","games.entries","games.winnings","games.settings","games.recovery","notifications","support","staff","logs","sports"]'::jsonb;
+declare v_owner uuid; v_count integer; v_all jsonb := '["dashboard","dispatch","orders","concierge","travel.overview","travel.manifest","travel.boarding","travel.payments","events.overview","events.sales","events.checkin","pricing","kyc","customers","account-deletions","financials","special","transactions","payouts","games.overview","games.players","games.entries","games.winnings","games.settings","games.recovery","notifications","support","staff","logs","sports"]'::jsonb;
 begin
  select count(*) into v_count from auth.users where lower(email)='matmove.sl@gmail.com' and email_confirmed_at is not null;
  if v_count<>1 then raise exception 'OWNER_NOT_VERIFIED: Expected exactly one confirmed Supabase Auth user for matmove.sl@gmail.com. Check Authentication > Users in this project. No access changes were saved.'; end if;
