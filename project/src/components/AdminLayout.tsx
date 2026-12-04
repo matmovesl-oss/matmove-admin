@@ -26,6 +26,7 @@ import {
   Trophy,
   BarChart3,
   ClipboardCheck,
+  ShoppingBag,
   Percent,
   UserRound,
 } from 'lucide-react';
@@ -47,6 +48,7 @@ const navItems = [
   { key: 'notifications', name: 'Homepage Posts', path: '/homepage-posts', icon: Megaphone },
   { key: 'concierge', name: 'Concierge', path: '/concierge', icon: ClipboardCheck },
   { key: 'dispatch', name: 'Dispatch Radar', path: '/dispatch', icon: Activity },
+  { key: 'orders', name: 'Orders & Refunds', path: '/orders', icon: ShoppingBag },
   { key: 'travel', name: 'Travel on Bus', path: '/travel', icon: Bus },
   { key: 'events', name: 'Events Hub', path: '/events', icon: Ticket },
   { key: 'games', name: 'Games — Spin & Win', path: '/games', icon: Activity },
@@ -77,7 +79,7 @@ const navSections = [
     key: 'operations',
     name: 'Operations & Support',
     icon: Activity,
-    paths: ['/support', '/notifications', '/homepage-posts', '/concierge', '/dispatch', '/travel', '/pricing'],
+    paths: ['/support', '/notifications', '/homepage-posts', '/concierge', '/dispatch', '/orders', '/travel', '/pricing'],
   },
   {
     key: 'finance',

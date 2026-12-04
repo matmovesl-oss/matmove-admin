@@ -97,7 +97,7 @@ async function loadOrderQueue(db,actor){
     merchant:profiles.get(o.merchant_id)?{full_name:profiles.get(o.merchant_id).full_name,business_name:profiles.get(o.merchant_id).business_name}:null,
     payment:payment?{id:payment.id,total_minor:String(payment.total_minor),state:payment.state}:null,
     refund:refund?{state:refund.state,provider_status:refund.provider_status,created_at:refund.created_at,completed_at:refund.completed_at}:null,
-    canRefund:o.status==='pending'&&o.wallet_payment_status==='paid'&&validPayment
+    canRefund:o.status==='pending'&&o.wallet_payment_status==='paid'&&validPayment&&(!refund||!['failed','review_required'].includes(refund.state))
    };
   })
  };

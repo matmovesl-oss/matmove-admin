@@ -18,6 +18,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const GamesPage = lazy(() => import('./pages/GamesPage').then(m => ({default: m.GamesPage})));
 const SportsPage = lazy(() => import('./pages/SportsPage').then(m => ({default: m.SportsPage})));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 const KycPage = lazy(() => import('./pages/KycPage').then(m => ({default: m.KycPage})));
 const AccountDeletionPage = lazy(() => import('./pages/AccountDeletionPage').then(m => ({default: m.AccountDeletionPage})));
 const FinancialsPage = lazy(() => import('./pages/FinancialsPage').then(m => ({default: m.FinancialsPage})));
@@ -107,6 +108,7 @@ function Console({session,recovery,onRecoveryDone}:{session:any;recovery:boolean
  <Route path="/homepage-posts" element={<Gate access={access} section="notifications"><HomepagePostsPage/></Gate>}/>
  <Route path="/concierge" element={<Gate access={access} section="concierge"><ConciergePage/></Gate>}/>
  <Route path="/dashboard" element={<Gate access={access} section="dashboard"><DashboardPage/></Gate>}/>
+ <Route path="/orders" element={<Gate access={access} section="orders"><OrdersPage/></Gate>}/>
  <Route path="/reports" element={sections.some(([key])=>canAccess(access,key))?<ReportsPage key={access.id}/>:<Denied/>}/>
  <Route path="/dispatch" element={<Gate access={access} section="dispatch"><DispatchRadarPage/></Gate>}/>
  <Route path="/pricing" element={<Gate access={access} section="pricing"><PricingPage/></Gate>}/>
