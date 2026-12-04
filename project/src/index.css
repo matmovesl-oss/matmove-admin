@@ -394,3 +394,65 @@ body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
   .mm-admin-main [data-state="open"] { animation: none !important; }
   .mm-admin-sidebar nav > a::after { transition: none !important; }
 }
+
+
+/* Operational page spacing and compact neumorphic surfaces across the Admin portal. */
+.mm-admin-main {
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+  overscroll-behavior: contain;
+}
+.mm-admin-main > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.mm-admin-main :is(section,article,aside,form)[class*="rounded-"][class*="border"]:not([role="alert"]) {
+  box-shadow: 7px 7px 18px rgba(14,47,68,.055), -6px -6px 16px rgba(255,255,255,.88);
+}
+.mm-admin-main :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.mm-admin-main :is(button,a)[class*="rounded-"] {
+  min-width: 0;
+  touch-action: manipulation;
+}
+.mm-admin-main :is(table,pre,code) { max-width: 100%; }
+.mm-admin-main table { border-collapse: separate; border-spacing: 0; }
+.mm-admin-main :is(td,th) { overflow-wrap: anywhere; }
+.mm-admin-main .overflow-x-auto { max-width: 100%; -webkit-overflow-scrolling: touch; }
+.mm-admin-main h1 {
+  font-size: clamp(1.35rem, 2.1vw, 1.85rem);
+  line-height: 1.18;
+}
+.mm-admin-main :is(h2,h3) { line-height: 1.25; }
+.mm-admin-main :is(section,article,form)[class*="rounded-"][class*="border"]:focus-within {
+  border-color: rgba(65,170,194,.34);
+}
+.mm-admin-page-enter {
+  animation: mm-admin-page-in 210ms cubic-bezier(.2,.78,.22,1) both;
+}
+@keyframes mm-admin-page-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 640px) {
+  .mm-admin-shell { min-height: 100dvh; height: 100dvh; }
+  .mm-admin-main {
+    padding: 12px !important;
+    padding-bottom: max(18px, env(safe-area-inset-bottom)) !important;
+  }
+  .mm-admin-main :is(section,article,form)[class*="rounded-"][class*="border"] {
+    border-radius: 18px;
+  }
+  .mm-admin-main :is(button,a)[class*="rounded-"] { min-height: 40px; }
+  .mm-admin-main :is(.overflow-x-auto,[class*="overflow-x-scroll"]) {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+  }
+  .mm-admin-main table { min-width: 620px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-admin-page-enter { animation: none !important; }
+}
