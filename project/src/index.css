@@ -456,3 +456,64 @@ body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .mm-admin-page-enter { animation: none !important; }
 }
+
+
+/* Wallet summary cards become a touch-first horizontal carousel on compact screens. */
+.mm-wallet-summary-swiper {
+  min-width: 0;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.mm-wallet-summary-swiper::-webkit-scrollbar { display:none; }
+@media (max-width: 767px) {
+  .mm-wallet-summary-swiper {
+    display:flex !important;
+    gap:12px !important;
+    overflow-x:auto;
+    overflow-y:hidden;
+    padding:2px 2px 12px;
+    scroll-snap-type:x mandatory;
+    scroll-padding-inline:2px;
+    overscroll-behavior-inline:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-x pan-y;
+  }
+  .mm-wallet-summary-swiper > * {
+    flex:0 0 min(80vw,290px);
+    min-width:0;
+    scroll-snap-align:start;
+    scroll-snap-stop:always;
+  }
+}
+.mm-admin-password-page {
+  background:
+    radial-gradient(ellipse at 15% 5%,rgba(230,165,65,.13),transparent 32rem),
+    radial-gradient(ellipse at 95% 90%,rgba(52,84,108,.28),transparent 30rem),
+    #08111a;
+}
+.mm-admin-password-card {
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:26px;
+  padding:clamp(20px,4vw,34px);
+  background:linear-gradient(145deg,rgba(24,39,52,.98),rgba(13,23,33,.98));
+  box-shadow:0 28px 90px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.mm-admin-password-logo {
+  display:grid;
+  width:68px;
+  height:68px;
+  flex:0 0 auto;
+  place-items:center;
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:20px;
+  padding:9px;
+  background:rgba(255,255,255,.06);
+  box-shadow:0 8px 22px rgba(0,0,0,.22);
+}
+.mm-admin-password-card input:focus-visible {
+  outline:2px solid rgba(244,182,74,.72);
+  outline-offset:2px;
+}
+@media (prefers-reduced-motion:reduce) {
+  .mm-wallet-summary-swiper { scroll-behavior:auto; }
+}

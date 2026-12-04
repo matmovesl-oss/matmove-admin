@@ -489,7 +489,7 @@ export function FinancialsPage() {
 
         
 
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="mm-wallet-summary-swiper grid gap-4 md:grid-cols-4" role="group" aria-label="Wallet summaries: swipe horizontally on smaller screens">
           {['SLE', 'USD'].map(unit => {
             const verified = wallets
               .filter(w => w.currency === unit)
