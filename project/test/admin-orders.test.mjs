@@ -8,7 +8,7 @@ test('Order Management is permission-scoped and uses the existing refund API rou
  const permissions=await readFile('shared/admin-permissions.js','utf8');
  const page=await readFile('src/pages/OrdersPage.tsx','utf8');
  const server=await readFile('server/admin-money.js','utf8');
- assert.match(permissions,/\['orders','Order Management & Refunds','\/orders'\]/);
+ assert.match(permissions,/\['orders',\s*'Order Management & Refunds',\s*'\/orders'\]/);
  assert.match(app,/<Route path="\/orders" element={<Gate access={access} section="orders">/);
  assert.match(layout,/name: 'Orders & Refunds', path: '\/orders'/);
  assert.match(page,/\/api\/admin-refund\?view=orders/);
