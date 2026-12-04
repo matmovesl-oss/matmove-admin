@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '@/lib/supabase';
 import {loadAdminSession} from '@/lib/adminSession';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 
 const ADMIN_PASSWORD_SYMBOLS = "!@#$%^&*()_+-=[]{};:\"|<>?,./" + String.fromCharCode(39, 92, 96) + "~";
 export function staffPasswordRequirements(value:string){
