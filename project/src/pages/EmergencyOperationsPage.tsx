@@ -13,6 +13,7 @@ type Incident={
  pickup_location:string|null;destination_location:string|null;ride_status:string|null;last_message:string;unread_count:number;
 };
 type Message={id:string;sender_type:'customer'|'admin';body:string;created_at:string;read_at:string|null};
+type IncidentEvent={id:string;actor_id:string|null;actor_type:'customer'|'admin'|'system';event_type:string;old_status:string|null;new_status:string|null;old_assigned_to:string|null;new_assigned_to:string|null;details:Record<string,unknown>;created_at:string};
 const filters:{value:'all'|IncidentStatus;label:string}[]=[
  {value:'all',label:'All incidents'},{value:'new',label:'New'},{value:'acknowledged',label:'Acknowledged'},
  {value:'in_progress',label:'In progress'},{value:'resolved',label:'Resolved'}
@@ -30,6 +31,7 @@ export default function EmergencyOperationsPage(){
  const [incidents,setIncidents]=useState<Incident[]>([]);
  const [selected,setSelected]=useState<string|null>(null);
  const [messages,setMessages]=useState<Message[]>([]);
+ const [events,setEvents]=useState<IncidentEvent[]>([]);
  const [reply,setReply]=useState('');
  const [replyStatus,setReplyStatus]=useState<'acknowledged'|'in_progress'|'resolved'>('acknowledged');
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false);
@@ -59,6 +61,13 @@ export default function EmergencyOperationsPage(){
   if(data?.incident?.id!==id||!Array.isArray(data.messages))throw new Error('Emergency conversation could not be verified.');
   if(sequence===messageSequence.current&&currentSelected.current===id)setMessages(data.messages as Message[]);
  },[]);
+
+ const loadEvents=useCallback(async(id:string)=>{
+  const {data,error}=await supabase.rpc('matmove_emergency_admin_events',{p_incident_id:id});
+  if(error)throw error;
+  if(data?.actor_id!==access?.id||!Array.isArray(data.items))throw new Error('Incident audit history could not be verified.');
+  if(currentSelected.current===id)setEvents(data.items as IncidentEvent[]);
+ },[access?.id]);
 
  useEffect(()=>{
   if(!allowed)return;
@@ -91,8 +100,8 @@ export default function EmergencyOperationsPage(){
  ].some(v=>String(v||'').toLowerCase().includes(search.trim().toLowerCase()))),[incidents,search]);
 
  const openIncident=async(id:string)=>{
-  setSelected(id);currentSelected.current=id;setMessages([]);setError('');setNotice('');
-  try{await loadMessages(id);}catch(e){setError(e instanceof Error?e.message:'Conversation could not be loaded.');}
+  setSelected(id);currentSelected.current=id;setMessages([]);setEvents([]);setError('');setNotice('');
+  try{await Promise.all([loadMessages(id),loadEvents(id)]);}catch(e){setError(e instanceof Error?e.message:'Conversation could not be loaded.');}
  };
 
  const changeStatus=async(next:IncidentStatus)=>{
@@ -101,7 +110,7 @@ export default function EmergencyOperationsPage(){
    const {data,error}=await supabase.rpc('matmove_emergency_admin_update',{p_incident_id:selected,p_status:next,p_assigned_to:selectedIncident?.assigned_to||null});
    if(error)throw error;
    if(data?.id!==selected||data.status!==next)throw new Error('Incident status update was not confirmed.');
-   setNotice('Incident status updated.');await loadIncidents();
+   setNotice('Incident status updated.');await Promise.all([loadIncidents(),loadEvents(selected)]);
   }catch(e){setError(e instanceof Error?e.message:'Unable to update the incident.');}
   finally{setBusy(false);}
  };
@@ -114,7 +123,7 @@ export default function EmergencyOperationsPage(){
    });
    if(error)throw error;
    if(data?.id!==selected||data.assigned_to!==access.id)throw new Error('Assignment was not confirmed.');
-   setNotice('Incident assigned to your Support account.');await loadIncidents();
+   setNotice('Incident assigned to your Support account.');await Promise.all([loadIncidents(),loadEvents(selected)]);
   }catch(e){setError(e instanceof Error?e.message:'Unable to assign this incident.');}
   finally{setBusy(false);}
  };
@@ -129,7 +138,7 @@ export default function EmergencyOperationsPage(){
    if(error)throw error;
    if(data?.incident_id!==selected||!validUuid(data.id))throw new Error('Reply delivery was not confirmed.');
    setReply('');setNotice('Emergency response sent to the customer.');
-   await Promise.all([loadMessages(selected),loadIncidents()]);
+   await Promise.all([loadMessages(selected),loadIncidents(),loadEvents(selected)]);
   }catch(e){setError(e instanceof Error?e.message:'Emergency reply could not be sent.');}
   finally{setBusy(false);}
  };
@@ -177,6 +186,9 @@ export default function EmergencyOperationsPage(){
       <section className="mm-emergency-ops-chat"><header><div><b>Customer conversation</b><small>Use clear, calm updates. The customer sees your replies in MatMove.</small></div><MessageCircle size={18}/></header>
        <div className="mm-emergency-ops-messages">{messages.map(m=><article key={m.id} data-sender={m.sender_type}><b>{m.sender_type==='admin'?'MatMove Support':'Customer'}</b><p>{m.body}</p><small>{pretty(m.created_at)}</small></article>)}</div>
        <form onSubmit={sendReply}><textarea value={reply} onChange={e=>setReply(e.target.value)} rows={3} maxLength={2000} placeholder="Send a response to the customer…"/><div><select value={replyStatus} onChange={e=>setReplyStatus(e.target.value as any)}><option value="acknowledged">Acknowledge incident</option><option value="in_progress">Mark in progress</option><option value="resolved">Resolve incident</option></select><button type="submit" disabled={busy||!reply.trim()}><Send size={16}/>{busy?'Sending…':'Send response'}</button></div></form>
+      </section>
+      <section className="mm-emergency-ops-audit"><header><b>Incident action history</b><span>{events.length} recorded events</span></header>
+       {events.length===0?<p>No action history is available yet.</p>:events.map(event=><article key={event.id}><span data-actor={event.actor_type}>{event.actor_type==='admin'?'Admin':event.actor_type==='customer'?'Customer':'System'}</span><div><b>{event.event_type==='incident_reported'?'Incident submitted':event.event_type==='status_changed'?'Status changed':event.event_type==='assignment_changed'?'Assignment changed':event.event_type==='admin_reply'?'Admin response sent':'Customer response sent'}</b><small>{event.old_status&&event.new_status?event.old_status.replace('_',' ')+' → '+event.new_status.replace('_',' '):event.new_assigned_to?'Assigned to '+event.new_assigned_to.slice(0,8):''}</small><time>{pretty(event.created_at)}</time></div></article>)}
       </section>
      </>}
     </section>
