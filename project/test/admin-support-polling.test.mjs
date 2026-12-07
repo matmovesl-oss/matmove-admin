@@ -36,3 +36,10 @@ test('Safety & Emergency has a dedicated filtered queue and real-time priority a
   assert.ok(source.includes("matmove_support_admin_reply"));
   assert.ok(source.includes("matmove_support_admin_status"));
 });
+
+test('Safety & Emergency queue count stays accurate while the shared status filter is changed', () => {
+  assert.ok(source.includes("matmove_support_admin_list',{p_status:'all'}"));
+  assert.ok(source.includes("const safetyQueue=tickets.filter(t=>t.category==='safety')"));
+  assert.ok(source.includes("const safetyOpenCount=safetyQueue.filter(t=>t.status!=='resolved').length"));
+  assert.ok(source.includes("(status==='all'||t.status===status)&&(activeTab!=='safety'||t.category==='safety')"));
+});
