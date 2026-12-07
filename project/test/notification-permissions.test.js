@@ -101,5 +101,5 @@ test('Staff checkbox groups, verified self-session and navigation all use the sa
 test('Admin notification composer explains the promotional opt-in rule',async()=>{
  const page=await readFile('src/pages/NotificationsPage.tsx','utf8');
  assert.match(page,/Home and Games announcements are delivered only to customers who opted in/);
- assert.match(page,/ride, wallet, account, KYC and safety updates remain unaffected/);
+ assert.match(page,/ride, wallet, account and KYC updates remain unaffected. Safety & Emergency support is not controlled by this setting/);
 });
