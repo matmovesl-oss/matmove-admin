@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {AlertTriangle,Check,ExternalLink,MapPin,MessageCircle,RefreshCw,Send,ShieldAlert,UserRound} from 'lucide-react';
+import {Check,ExternalLink,MapPin,MessageCircle,RefreshCw,Send,ShieldAlert,UserRound} from 'lucide-react';
 import AdminLayout from '@/components/AdminLayout';
 import {canAccess,useAdminAccess} from '@/lib/adminAccess';
 import {supabase} from '@/lib/supabase';
