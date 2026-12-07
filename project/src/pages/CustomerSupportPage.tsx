@@ -20,7 +20,7 @@ export default function CustomerSupportPage(){
   const request=++ticketRequest.current;
   setLoading(true);setError('');
   try{
-   const {data,error}=await supabase.rpc('matmove_support_admin_list',{p_status:status});
+   const {data,error}=await supabase.rpc('matmove_support_admin_list',{p_status:'all'});
    if(error)throw error;
    if(!Array.isArray(data?.items))throw new Error('Support inbox response could not be verified.');
    if(request===ticketRequest.current)setTickets(data.items as Ticket[]);
@@ -57,7 +57,7 @@ export default function CustomerSupportPage(){
  async function changeStatus(next:string){if(!selected||busy)return;setBusy(true);setError('');setNotice('');try{const {data,error}=await supabase.rpc('matmove_support_admin_status',{p_conversation_id:selected,p_status:next});if(error)throw error;if(data?.id!==selected||data.status!==next)throw new Error('Status update was not confirmed.');setNotice('Support status updated.');await loadTickets();}catch(e){setError(e instanceof Error?e.message:'Status could not be updated.');}finally{setBusy(false);}}
  const safetyQueue=tickets.filter(t=>t.category==='safety');
  const safetyOpenCount=safetyQueue.filter(t=>t.status!=='resolved').length;
- const visible=tickets.filter(t=>(activeTab!=='safety'||t.category==='safety')&&[t.ticket_number,t.subject,t.customer_name,t.customer_email,t.customer_phone,t.last_message].some(v=>String(v||'').toLowerCase().includes(search.toLowerCase().trim())));
+ const visible=tickets.filter(t=>(status==='all'||t.status===status)&&(activeTab!=='safety'||t.category==='safety')&&[t.ticket_number,t.subject,t.customer_name,t.customer_email,t.customer_phone,t.last_message].some(v=>String(v||'').toLowerCase().includes(search.toLowerCase().trim())));
  if(!allowed)return <AdminLayout title="Customer Support"><p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">This section requires the Customer Support permission.</p></AdminLayout>;
  return <AdminLayout title={activeTab==='safety'?'Safety & Emergency':'Customer Support'} subtitle={activeTab==='safety'?'Review and respond to safety reports from customers.':'Manage customer conversations, official social profiles and WhatsApp support.'}>
  <div className="space-y-4">
