@@ -22,3 +22,17 @@ test('late responses cannot replace a newer selected support conversation', () =
   assert.ok(source.includes('if(request===messageRequest.current)setMessages(data.messages as Message[])'));
   assert.ok(source.includes('if(request===ticketRequest.current)setTickets(data.items as Ticket[])'));
 });
+
+
+test('Safety & Emergency has a dedicated filtered queue and real-time priority alert', () => {
+  assert.ok(source.includes("useState<'inbox'|'safety'|'links'>('inbox')"));
+  assert.ok(source.includes("category==='safety'"));
+  assert.ok(source.includes("filter:'category=eq.safety'"));
+  assert.ok(source.includes("New safety report received."));
+  assert.ok(source.includes("Safety & Emergency"));
+  assert.ok(source.includes("Safety priority"));
+  assert.ok(source.includes("safetyOpenCount"));
+  assert.ok(source.includes("matmove_support_admin_list"));
+  assert.ok(source.includes("matmove_support_admin_reply"));
+  assert.ok(source.includes("matmove_support_admin_status"));
+});
