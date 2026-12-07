@@ -25,7 +25,7 @@ const validUuid=(value:unknown):value is string=>typeof value==='string'&&/^[0-9
 
 export default function EmergencyOperationsPage(){
  const access=useAdminAccess();
- const allowed=canAccess(access,'support')||access?.permissions?.includes('*')===true;
+ const allowed=Boolean(access&&canAccess(access,'support'));
  const [status,setStatus]=useState<'all'|IncidentStatus>('all');
  const [incidents,setIncidents]=useState<Incident[]>([]);
  const [selected,setSelected]=useState<string|null>(null);
