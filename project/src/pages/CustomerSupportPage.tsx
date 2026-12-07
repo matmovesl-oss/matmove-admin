@@ -29,7 +29,7 @@ export default function CustomerSupportPage(){
   }finally{
    if(request===ticketRequest.current)setLoading(false);
   }
- },[allowed,status]);
+ },[allowed]);
  const loadMessages=useCallback(async(id:string)=>{
   const request=++messageRequest.current;
   try{
