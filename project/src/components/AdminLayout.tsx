@@ -44,6 +44,7 @@ interface AdminLayoutProps {
 const navItems = [
   { key: 'dashboard', name: 'Overview', path: '/dashboard', icon: LayoutDashboard },
   { key: 'support', name: 'Customer Support', path: '/support', icon: MessageCircle },
+  { key: 'support', name: 'Safety & Emergency', path: '/emergency', icon: ShieldAlert },
   { key: 'notifications', name: 'Customer Messages', path: '/notifications', icon: Send },
   { key: 'notifications', name: 'Homepage Posts', path: '/homepage-posts', icon: Megaphone },
   { key: 'concierge', name: 'Concierge', path: '/concierge', icon: ClipboardCheck },
@@ -79,7 +80,7 @@ const navSections = [
     key: 'operations',
     name: 'Operations & Support',
     icon: Activity,
-    paths: ['/support', '/notifications', '/homepage-posts', '/concierge', '/dispatch', '/orders', '/travel', '/pricing'],
+    paths: ['/support', '/emergency', '/notifications', '/homepage-posts', '/concierge', '/dispatch', '/orders', '/travel', '/pricing'],
   },
   {
     key: 'finance',
@@ -206,6 +207,9 @@ export default function AdminLayout({
     listen(liveCanSupport, 'matmove_support_conversations', 'INSERT', 'New customer support request', '/support');
     listen(liveCanSupport, 'matmove_support_conversations', 'UPDATE', 'Support ticket or complaint updated', '/support');
     listen(liveCanSupport, 'matmove_support_messages', 'INSERT', 'New support message received', '/support');
+    listen(liveCanSupport, 'matmove_emergency_incidents', 'INSERT', 'URGENT: New safety incident received', '/emergency');
+    listen(liveCanSupport, 'matmove_emergency_incidents', 'UPDATE', 'Safety incident status changed', '/emergency');
+    listen(liveCanSupport, 'matmove_emergency_messages', 'INSERT', 'New emergency response message', '/emergency');
 
     if (!subscriptions) return () => { timers.forEach(timer => window.clearTimeout(timer)); };
     channel.subscribe(status => setRealtimeConnected(status === 'SUBSCRIBED'));

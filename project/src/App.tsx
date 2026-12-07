@@ -14,6 +14,7 @@ const AdminTravelPage = lazy(() => import('./pages/AdminTravelPage').then(m => (
 const AdminEventsPage = lazy(() => import('./pages/AdminEventsPage').then(m => ({default: m.AdminEventsPage})));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const CustomerSupportPage = lazy(() => import('./pages/CustomerSupportPage'));
+const EmergencyOperationsPage = lazy(() => import('./pages/EmergencyOperationsPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const GamesPage = lazy(() => import('./pages/GamesPage').then(m => ({default: m.GamesPage})));
 const SportsPage = lazy(() => import('./pages/SportsPage').then(m => ({default: m.SportsPage})));
@@ -104,6 +105,7 @@ function Console({session,recovery,onRecoveryDone}:{session:any;recovery:boolean
  return <AdminAccessContext.Provider value={access}>{error&&access?.is_active&&<div role="status" className="fixed bottom-4 left-1/2 z-[100] w-[min(92vw,620px)] -translate-x-1/2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 shadow-lg">{error}</div>}{!access?.is_active?<Denied message={error||'Access denied. An active Admin staff assignment is required.'} retry={()=>setReload(n=>n+1)}/>:<Suspense fallback={<AdminSyncScreen label="Preparing the selected Admin section…"/>}>{recovery||access.requires_password_setup||loc.pathname==='/accept-invite'?<StaffPasswordPage key={session.user.id} userId={session.user.id} mode={recovery?'recovery':'invite'} onComplete={finished}/>:<Routes>
  <Route path="/" element={<Navigate to={homeFor(access)} replace/>}/>
  <Route path="/support" element={<Gate access={access} section="support"><CustomerSupportPage/></Gate>}/>
+ <Route path="/emergency" element={<Gate access={access} section="support"><EmergencyOperationsPage/></Gate>}/>
  <Route path="/notifications" element={<Gate access={access} section="notifications"><NotificationsPage/></Gate>}/>
  <Route path="/homepage-posts" element={<Gate access={access} section="notifications"><HomepagePostsPage/></Gate>}/>
  <Route path="/concierge" element={<Gate access={access} section="concierge"><ConciergePage/></Gate>}/>
