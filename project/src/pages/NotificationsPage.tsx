@@ -309,7 +309,7 @@ export default function NotificationsPage() {
             <div>
               <h2 className="font-bold text-slate-900">Send a notification</h2>
               <p className="text-xs text-slate-500">
-                Reach all eligible customers or select a specific audience.
+                Reach eligible customers or select a specific audience. Home and Games announcements are delivered to customers who have not disabled promotional updates; ride, wallet, account and KYC updates remain unaffected. Safety & Emergency support is not controlled by this setting.
               </p>
             </div>
           </div>

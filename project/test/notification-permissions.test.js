@@ -97,3 +97,9 @@ test('Staff checkbox groups, verified self-session and navigation all use the sa
  const ui=await readFile('src/pages/StaffGovernancePage.tsx','utf8'),api=await readFile('api/admin-staff.js','utf8'),app=await readFile('src/App.tsx','utf8'),layout=await readFile('src/components/AdminLayout.tsx','utf8');
  assert.match(ui,/SECTION_GROUPS.map/);assert.match(ui,/toggle\(\[key\],e.target.checked\)/);assert.match(api,/self\?PERMISSION_KEYS:\['staff'\]/);assert.match(app,/path="\/notifications" element=\{<Gate access=\{access\} section="notifications"/);assert.match(layout,/key:\s*'notifications',\s*name:\s*'Customer Messages',\s*path:\s*'\/notifications'/);
 });
+
+test('Admin notification composer explains the promotional opt-in rule',async()=>{
+ const page=await readFile('src/pages/NotificationsPage.tsx','utf8');
+ assert.match(page,/Home and Games announcements are delivered to customers who have not disabled promotional updates/);
+ assert.match(page,/ride, wallet, account and KYC updates remain unaffected. Safety & Emergency support is not controlled by this setting/);
+});
