@@ -127,6 +127,7 @@ test('Homepage Posts exposes permission-gated add and remove controls for both s
  assert.match(page,/canAccess\(access,'notifications'\)/);
 });
 test('Admin muted labels and icons retain readable contrast on light glass backgrounds',()=>{
- assert.match(css,/#root :is\([\s\S]*?\.text-slate-400[\s\S]*?#526b7b/);
- assert.match(css,/#root svg\.text-slate-400[\s\S]*?stroke: currentColor/);
+ assert.match(css,/\.mm-admin-main :is\([\s\S]*?\.text-slate-400[\s\S]*?#526b7b/);
+ assert.match(css,/\.mm-admin-main svg\.text-slate-400[\s\S]*?stroke: currentColor/);
+ assert.doesNotMatch(css,/#root :is\(/);
 });
