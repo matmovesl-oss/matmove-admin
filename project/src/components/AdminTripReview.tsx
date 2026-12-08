@@ -35,7 +35,7 @@ export default function AdminTripReview({userId,bookingId}:{userId:string;bookin
   return()=>{live=false;epoch++;controller?.abort();clearInterval(poll);document.removeEventListener('visibilitychange',hidden);};
  },[stamp,allowed,retry,userId,bookingId]);
  useEffect(()=>{let live=true;setMapReady(false);setMapError('');if(!allowed)return;
-  loadAdminMap().then(()=>{if(!live||!host.current)return;const gm=(window as any).google.maps;map.current=new gm.Map(host.current,{mapId:import.meta.env.VITE_GOOGLE_MAP_ID||undefined,center:{lat:8.4808,lng:-13.229},zoom:13,gestureHandling:'greedy',streetViewControl:false,mapTypeControl:false});centered.current=false;setMapReady(true);}).catch(e=>{if(live)setMapError(e.message);});
+  loadAdminMap().then(()=>{if(!live||!host.current)return;const gm=(window as any).google.maps;map.current=new gm.Map(host.current,{mapId:import.meta.env.VITE_GOOGLE_MAP_ID?.trim()||undefined,center:{lat:8.4808,lng:-13.229},zoom:13,gestureHandling:'greedy',streetViewControl:false,mapTypeControl:false});centered.current=false;setMapReady(true);}).catch(e=>{if(live)setMapError(e.message);});
   return()=>{live=false;Object.values(markers.current).forEach(m=>m.setMap(null));markers.current={};map.current=null;};
  },[allowed,bookingId,retry]);
  const safe=allowed&&loadedStamp===stamp?data:null;
