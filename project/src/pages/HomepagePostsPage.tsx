@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {CalendarClock,ImagePlus,Megaphone,PenLine,Plus,RefreshCw,Send,Trash2,Upload,X,Eye,EyeOff} from 'lucide-react';
+import {CalendarClock,ImagePlus,Megaphone,PenLine,Plus,RefreshCw,Send,Trash2,Upload,X,Eye,EyeOff,Smartphone,Tablet} from 'lucide-react';
 import {supabase} from '@/lib/supabase';
 import {canAccess,useAdminAccess} from '@/lib/adminAccess';
 import AdminLayout from '@/components/AdminLayout';
@@ -7,6 +7,8 @@ import AdminLayout from '@/components/AdminLayout';
 type Post={id:string;title:string;summary:string;body:string;image_path:string|null;status:'draft'|'published'|'archived';starts_at:string|null;expires_at:string|null;display_order:number;price_amount:number|string|null;price_currency:'SLE'|'USD'|null;version:number;created_at:string;updated_at:string;deleted_at:string|null};
 type Enquiry={id:string;post_id:string|null;post_title_snapshot:string;customer_name:string|null;customer_email:string|null;customer_phone:string|null;message:string;status:string;version:number;created_at:string};
 type Draft={id:string;title:string;summary:string;body:string;image_path:string|null;starts_at:string;expires_at:string;display_order:number;price_amount:string;price_currency:'SLE'|'USD';version:number};
+type InstallPlatform='android'|'ios';
+type InstallCardRow={platform:InstallPlatform;enabled:boolean};
 const BUCKET='matmove-homepage-posts';
 const fresh=():Draft=>({id:crypto.randomUUID(),title:'',summary:'',body:'',image_path:null,starts_at:'',expires_at:'',display_order:0,price_amount:'',price_currency:'SLE',version:0});
 function localDate(value:string|null){if(!value)return '';const d=new Date(value);if(!Number.isFinite(d.getTime()))return '';const p=(n:number)=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;}
@@ -15,6 +17,7 @@ function priceLabel(amount:number|string|null,currency:'SLE'|'USD'|null){if(amou
 export default function HomepagePostsPage(){
  const access=useAdminAccess(),actor=access?.id,allowed=canAccess(access,'notifications');
  const [posts,setPosts]=useState<Post[]>([]),[enquiries,setEnquiries]=useState<Enquiry[]>([]),[draft,setDraft]=useState<Draft|null>(null),[file,setFile]=useState<File|null>(null),[page,setPage]=useState(0),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[deleteId,setDeleteId]=useState<string|null>(null);
+ const [installCards,setInstallCards]=useState<InstallCardRow[]>([]),[installCardsLoading,setInstallCardsLoading]=useState(true),[installCardsBusy,setInstallCardsBusy]=useState<InstallPlatform|null>(null),[installCardsError,setInstallCardsError]=useState('');
  const mounted=useRef(false),mutex=useRef(false),stamp=useRef('');
  const editorRef=useRef<HTMLFormElement|null>(null),editorTitleRef=useRef<HTMLInputElement|null>(null);
  const identity=JSON.stringify([actor,allowed,access?.permissions]);stamp.current=identity;
@@ -25,6 +28,35 @@ export default function HomepagePostsPage(){
   if(error)throw new Error(error.message||'Homepage post request failed.');
   return result;
  },[actor,allowed,page]);
+ const manageInstallCards=useCallback(async(action:'list'|'add'|'delete',platform:InstallPlatform|null=null)=>{
+  const session=await supabase.auth.getSession();
+  if(session.error||session.data.session?.user.id!==actor||!allowed)throw new Error('Your Admin session changed or this section is not assigned.');
+  const {data,error}=await supabase.rpc('matmove_admin_landing_install_cards',{p_action:action,p_platform:platform});
+  if(error)throw new Error(error.message||'Landing install-card request failed.');
+  if(!Array.isArray(data?.cards))throw new Error('Landing install-card settings could not be confirmed.');
+  return data.cards.filter((row:any)=>(row?.platform==='android'||row?.platform==='ios')&&typeof row.enabled==='boolean') as InstallCardRow[];
+ },[actor,allowed]);
+ useEffect(()=>{
+  let live=true;
+  if(!allowed){setInstallCardsLoading(false);return;}
+  void manageInstallCards('list').then(rows=>{
+   if(live){setInstallCards(rows);setInstallCardsError('');}
+  }).catch(err=>{
+   if(live)setInstallCardsError(err instanceof Error?err.message:'Could not load landing install-card settings.');
+  }).finally(()=>{if(live)setInstallCardsLoading(false);});
+  return()=>{live=false;};
+ },[allowed,manageInstallCards]);
+ async function changeInstallCard(platform:InstallPlatform,enabled:boolean){
+  if(installCardsBusy)return;
+  setInstallCardsBusy(platform);setInstallCardsError('');
+  try{
+   const rows=await manageInstallCards(enabled?'delete':'add',platform);
+   setInstallCards(rows);
+   const label=platform==='android'?'Android':'iOS';
+   setNotice(enabled?label+' install card removed from slide 7. You can add it again any time.':label+' install card added to slide 7.');
+  }catch(err){setInstallCardsError(err instanceof Error?err.message:'The slide 7 install card could not be updated.');}
+  finally{setInstallCardsBusy(null);}
+ }
  const load=useCallback(async()=>{
   if(!allowed)return;setLoading(true);setError('');
   try{
@@ -119,6 +151,24 @@ export default function HomepagePostsPage(){
  return <AdminLayout title="Homepage posts" subtitle="Posts publish to the customer homepage as soon as you save. Scheduled posts appear at their start time; up to three posts can be live at once.">
   <div className="space-y-5">
    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4"><div><p className="text-sm font-black text-emerald-950">Published slots</p><p className="mt-1 text-xs text-emerald-800">Published posts use up to three slots. {liveNow} live now · {scheduled} scheduled.</p></div><div className="text-right"><p className="text-2xl font-black tabular-nums text-emerald-900">{published}/3</p><p className="mt-1 text-[10px] font-semibold text-emerald-800">{liveNow} live · {scheduled} scheduled</p></div></div>
+   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+     <div><p className="text-xs font-black uppercase tracking-[.16em] text-emerald-800">Landing page</p><h2 className="mt-1 text-base font-black text-slate-950">Slide 7 · Install cards</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Choose whether the Android APK and iPhone Home Screen instructions appear on the final landing slide. Removing a card only hides it from customers; the slide, account buttons and sign-in action stay in place. You can add either card again at any time.</p></div>
+     <span className="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-800">Customer landing controls</span>
+    </div>
+    {installCardsError&&<p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800">{installCardsError}</p>}
+    {installCardsLoading?<p role="status" className="mt-4 rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-600">Loading slide 7 settings…</p>:<div className="mt-4 grid gap-3 sm:grid-cols-2">
+     {([{platform:'android' as const,label:'Android install',detail:'Official APK download and Android installation instructions.',Icon:Smartphone},{platform:'ios' as const,label:'iPhone / iPad install',detail:'Safari or Chrome instructions for Add to Home Screen.',Icon:Tablet}] as const).map(item=>{
+      const enabled=installCards.some(row=>row.platform===item.platform&&row.enabled);
+      const Icon=item.Icon;
+      return <article key={item.platform} className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><Icon size={21}/></span>
+       <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-black text-slate-900">{item.label}</h3><span className={enabled?'rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-black text-emerald-800':'rounded-full bg-slate-200 px-2 py-1 text-[10px] font-black text-slate-700'}>{enabled?'Visible':'Hidden'}</span></div><p className="mt-1 text-xs leading-5 text-slate-600">{item.detail}</p><button type="button" disabled={installCardsBusy!==null} onClick={()=>void changeInstallCard(item.platform,enabled)} className={enabled?'mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-rose-200 bg-white px-3 text-xs font-bold text-rose-800 disabled:opacity-50':'mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white disabled:opacity-50'}>{installCardsBusy===item.platform?<RefreshCw size={14} className="animate-spin"/>:enabled?<EyeOff size={14}/>:<Plus size={14}/ >}{enabled?'Remove from slide 7':'Add to slide 7'}</button></div>
+      </article>;
+     })}
+    </div>}
+    {!installCardsLoading&&installCards.filter(row=>row.enabled).length===0&&<p className="mt-3 rounded-xl bg-sky-50 p-3 text-xs font-semibold text-sky-900">Both install cards are hidden. Slide 7 will show its normal MatMove sign-up and sign-in actions without an empty card area.</p>}
+   </div>
    {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</p>}{notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
    <div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!!draft} onClick={()=>{setDraft(fresh());setFile(null);setError('');}} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1554a0] px-4 text-sm font-bold text-white disabled:opacity-50"><Plus size={16}/> Create post</button><button type="button" disabled={busy||loading} onClick={()=>void load()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white px-4 text-sm font-bold text-slate-700 disabled:opacity-50"><RefreshCw size={15}/> Refresh</button></div>
    {draft&&<form ref={editorRef} onSubmit={save} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
