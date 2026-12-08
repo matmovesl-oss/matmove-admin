@@ -527,19 +527,27 @@ body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
 }
 
 
-/* Light-glass contrast floor: muted helper copy and outline icons remain readable on white. */
-#root :is(
+/* Light-glass contrast floor for light Admin content; retain white-on-green navigation. */
+.mm-admin-main :is(
+  .text-slate-300,.text-gray-300,.text-zinc-300,.text-neutral-300,.text-stone-300,
+  .text-slate-400,.text-gray-400,.text-zinc-400,.text-neutral-400,.text-stone-400
+),
+.mm-admin-header :is(
   .text-slate-300,.text-gray-300,.text-zinc-300,.text-neutral-300,.text-stone-300,
   .text-slate-400,.text-gray-400,.text-zinc-400,.text-neutral-400,.text-stone-400
 ) {
   color: #526b7b !important;
 }
-#root svg.text-slate-300,
-#root svg.text-gray-300,
-#root svg.text-slate-400,
-#root svg.text-gray-400,
-#root .text-slate-400 svg,
-#root .text-gray-400 svg {
+.mm-admin-main svg.text-slate-300,
+.mm-admin-main svg.text-gray-300,
+.mm-admin-main svg.text-slate-400,
+.mm-admin-main svg.text-gray-400,
+.mm-admin-main .text-slate-400 svg,
+.mm-admin-main .text-gray-400 svg,
+.mm-admin-header svg.text-slate-300,
+.mm-admin-header svg.text-gray-300,
+.mm-admin-header svg.text-slate-400,
+.mm-admin-header svg.text-gray-400 {
   color: #526b7b !important;
   stroke: currentColor;
 }
