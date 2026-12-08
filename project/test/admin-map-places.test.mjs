@@ -32,3 +32,9 @@ test('Admin MatMove place directory uses the dispatch-authorized versioned Supab
  assert.match(page,/Publish in customer place search/);
  assert.match(registry,/\['dispatch',\s*'Dispatch Radar',\s*'\/dispatch'\]/);
 });
+
+
+test('Admin trip review map passes the configured Google Cloud Map ID to the Maps JavaScript API',async()=>{
+ const source=await readFile(new URL('../src/components/AdminTripReview.tsx',import.meta.url),'utf8');
+ assert.match(source,/mapId:\s*import\.meta\.env\.VITE_GOOGLE_MAP_ID\s*\|\|\s*undefined/);
+});
