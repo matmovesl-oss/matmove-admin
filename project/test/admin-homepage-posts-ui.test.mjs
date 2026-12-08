@@ -112,3 +112,21 @@ test('Admin shell exposes stable glass styling hooks without changing its naviga
  assert.match(layout,/mm-admin-main/);
  assert.match(layout,/canAccess\(access, item\.key\)/);
 });
+
+
+test('Homepage Posts exposes permission-gated add and remove controls for both slide 7 install cards',async()=>{
+ const page=await read('../src/pages/HomepagePostsPage.tsx');
+ assert.match(page,/matmove_admin_landing_install_cards/);
+ assert.match(page,/manageInstallCards\('list'\)/);
+ assert.match(page,/changeInstallCard\(item\.platform,enabled\)/);
+ assert.match(page,/platform:'android'/);
+ assert.match(page,/platform:'ios'/);
+ assert.match(page,/Remove from slide 7/);
+ assert.match(page,/Add to slide 7/);
+ assert.match(page,/Both install cards are hidden/);
+ assert.match(page,/canAccess\(access,'notifications'\)/);
+});
+test('Admin muted labels and icons retain readable contrast on light glass backgrounds',()=>{
+ assert.match(css,/#root :is\([\s\S]*?\.text-slate-400[\s\S]*?#526b7b/);
+ assert.match(css,/#root svg\.text-slate-400[\s\S]*?stroke: currentColor/);
+});
