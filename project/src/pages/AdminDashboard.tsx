@@ -213,14 +213,13 @@ export default function AdminDashboard() {
   const performKycReview = async (userId: string, decision: KycDecision, reason?: string) => {
     const submission = getSubmissionForUser(userId);
     if (!submission) { setErrorMessage('No KYC submission exists for this customer. The review cannot be completed.'); return; }
+    if (!Number.isSafeInteger(submission.review_version) || submission.review_version < 0) { setErrorMessage('The review version is unavailable. Refresh the verification queue before reviewing.'); return; }
     if (decision !== 'approved' && (!reason?.trim() || reason.trim().length < 3 || reason.trim().length > 2000)) { setErrorMessage('Enter a review reason between 3 and 2000 characters.'); return; }
     setActionLoading(true); setErrorMessage('');
     try {
       const { error } = await supabase.rpc('matmove_review_customer_kyc', { p_profile: userId, p_submission: submission.id, p_expected_version: submission.review_version, p_decision: decision, p_reason: reason?.trim() || '' });
       if (error) throw new Error(error.message);
-      const result = Array.isArray(data) ? (data[0] as KycReviewResult | undefined) : (data as KycReviewResult | null);
       await fetchProfiles();
-      if (result) { setSelectedUser((current) => current?.id === userId ? profiles.find((profile) => profile.id === userId) || current : current); }
       setShowRejectDialog(false); setRejectionReason('');
     } catch (error) { setErrorMessage(error instanceof Error ? error.message : 'The verification action could not be completed.'); } 
     finally { setActionLoading(false); }
