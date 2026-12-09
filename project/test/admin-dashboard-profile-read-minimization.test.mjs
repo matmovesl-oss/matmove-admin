@@ -41,12 +41,23 @@ test('Admin dashboard profile fetch uses the explicit projection, not select-sta
 test('Admin dashboard fetches only the KYC submission metadata it renders', () => {
   assert.match(
     source,
-    /supabase\.from\('kyc_submissions'\)\.select\('id, profile_id, status, rejection_reason, submitted_at, created_at'\)/
+    /supabase\.from\('kyc_submissions'\)\.select\('id, profile_id, target_role, status, rejection_reason, submitted_at, created_at, review_version'\)/
   );
   assert.doesNotMatch(
     source,
     /supabase\.from\('kyc_submissions'\)\.select\(['"]\*['"]\)/
   );
+});
+
+
+test('Admin dashboard KYC decisions use the current versioned, permission-guarded review RPC', () => {
+  assert.match(source, /rpc\(['"]matmove_review_customer_kyc['"]/);
+  assert.match(source, /p_profile:\s*userId/);
+  assert.match(source, /p_submission:\s*submission\.id/);
+  assert.match(source, /p_expected_version:\s*submission\.review_version/);
+  assert.match(source, /Number\.isSafeInteger\(submission\.review_version\)/);
+  assert.match(source, /submission\?\.target_role \|\| user\.role/);
+  assert.doesNotMatch(source, /rpc\(['"]review_kyc_submission['"]/);
 });
 
 test('retired broad-read KYC helper stays absent while active KYC uses the authorised queue RPC', async () => {
