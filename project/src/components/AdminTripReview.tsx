@@ -1,9 +1,9 @@
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {supabase} from '@/lib/supabase';
 import {canAccess,useAdminAccess} from '@/lib/adminAccess';
 import {loadAdminMap} from '@/lib/adminMap';
 import type {Map as MapLibreMap, Marker as MapLibreMarker, GeoJSONSource} from 'maplibre-gl';
-const MatMoveMap=lazy(()=>import('@/components/MatMoveMap'));
+
 const visible=()=>document.visibilityState!=='hidden';
 const point=(p:any)=>p&&typeof p.lat==='number'&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&typeof p.lng==='number'&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180;
 const time=(v:unknown)=>v&&Number.isFinite(Date.parse(String(v)))?new Date(String(v)).toLocaleString():'Not recorded';
@@ -18,6 +18,7 @@ export default function AdminTripReview({userId,bookingId}:{userId:string;bookin
  const stamp=JSON.stringify([userId,bookingId,allowed,access?.is_active,access?.is_owner,[...(access?.permissions||[])].sort()]);
  const current=useRef(stamp);current.current=stamp;
  const [loadedStamp,setLoadedStamp]=useState('');
+ const [MapComponent,setMapComponent]=useState<any>(null);
  const [data,setData]=useState<any>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[mapError,setMapError]=useState(''),[mapReady,setMapReady]=useState(false);
  const [actionNote,setActionNote]=useState(''),[actionBusy,setActionBusy]=useState(false),[actionNotice,setActionNotice]=useState(''),[actionError,setActionError]=useState('');
  const map=useRef<MapLibreMap|null>(null),markers=useRef<Record<string,MapLibreMarker>>({}),centered=useRef(false);
@@ -38,6 +39,7 @@ export default function AdminTripReview({userId,bookingId}:{userId:string;bookin
  },[stamp,allowed,retry,userId,bookingId]);
  useEffect(()=>{setMapReady(false);setMapError('');centered.current=false;map.current=null;Object.values(markers.current).forEach(marker=>marker.remove());markers.current={};},[bookingId,retry]);
  const onTripMapReady=(instance:MapLibreMap|null)=>{map.current=instance;if(!instance){Object.values(markers.current).forEach(marker=>marker.remove());markers.current={};setMapReady(false);return;}setMapError('');centered.current=false;setMapReady(true);};
+ useEffect(()=>{if(typeof window==='undefined')return;let live=true;void import('@/components/MatMoveMap').then(module=>{if(live)setMapComponent(()=>module.default);}).catch(error=>{if(live)setMapError(error?.message||'The MatMove map renderer could not load.');});return()=>{live=false;};},[]);
  const safe=allowed&&loadedStamp===stamp?data:null;
  const cashReturnReady=safe?.cashPayment?.returnStatus==='both_confirmed';
  const paymentTransfers=safe?.payment?.transfers||[];
@@ -184,7 +186,7 @@ export default function AdminTripReview({userId,bookingId}:{userId:string;bookin
    </div>
    <aside className="min-w-0 space-y-2 lg:sticky lg:top-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Request map</h3><span className="text-xs text-slate-500">{safe?.trackingActive?'Live GPS when fresh':'Saved pickup and destination'}</span></div>
-    {mapError ? <div role="img" aria-label="Trip map preview unavailable; saved pickup and destination details remain available" className="flex h-[360px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center"><span className="grid h-14 w-14 place-items-center rounded-full bg-white text-slate-500 shadow-sm"><svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b className="text-sm text-slate-700">Trip locations</b><span className="max-w-xs text-xs text-slate-500">Pickup and destination details are saved. Full trip information remains available below.</span><button type="button" onClick={()=>{setMapError('');setRetry(n=>n+1);}} className="min-h-9 rounded-lg border px-3 text-xs font-semibold">Retry map</button></div> : <div aria-label="Admin trip tracking map" className="h-[360px] w-full overflow-hidden rounded-xl border bg-slate-100"><Suspense fallback={<div role="status" className="grid h-full place-items-center text-xs text-slate-500">Loading MatMove map…</div>}><MatMoveMap center={[-13.229,8.4808]} zoom={13} className="h-full w-full" ariaLabel="Admin trip tracking map of Sierra Leone" onMapReady={onTripMapReady} onMapError={message=>setMapError(message||'The MatMove trip map could not load.')}/></Suspense></div>}
+    {mapError ? <div role="img" aria-label="Trip map preview unavailable; saved pickup and destination details remain available" className="flex h-[360px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center"><span className="grid h-14 w-14 place-items-center rounded-full bg-white text-slate-500 shadow-sm"><svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b className="text-sm text-slate-700">Trip locations</b><span className="max-w-xs text-xs text-slate-500">Pickup and destination details are saved. Full trip information remains available below.</span><button type="button" onClick={()=>{setMapError('');setRetry(n=>n+1);}} className="min-h-9 rounded-lg border px-3 text-xs font-semibold">Retry map</button></div> : <div aria-label="Admin trip tracking map" className="h-[360px] w-full overflow-hidden rounded-xl border bg-slate-100">{MapComponent ? <MapComponent center={[-13.229,8.4808]} zoom={13} className="h-full w-full" ariaLabel="Admin trip tracking map of Sierra Leone" onMapReady={onTripMapReady} onMapError={(message:string)=>setMapError(message||'The MatMove trip map could not load.')}/> : <div role="status" className="grid h-full place-items-center text-xs text-slate-500">Loading MatMove map…</div>}</div>}
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600"><span>A · Pickup</span><span>B · Destination</span><span>D · Driver</span><span>C · Customer</span></div>
     <p role="status" className="text-xs text-slate-600">{!safe?'Select a request to load its map.':!safe.trackingActive?'Live tracking is closed for this trip.':safe.driverPosition? `Driver GPS received ${time(safe.driverPosition.receivedAt)} · accuracy about ${Math.ceil(safe.driverPosition.accuracy)} m.`:'Waiting for the driver. Fresh GPS has not arrived yet; the saved route remains visible.'}</p>
     {safe&&(!pickupPin||!destinationPin)&&<p className="text-xs text-amber-800">One or more saved GPS coordinates are missing. MatMove is attempting an address lookup; an unverified location will not be shown as a live position.</p>}
