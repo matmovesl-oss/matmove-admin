@@ -12,7 +12,7 @@ type OperationalKycStatus = 'pending' | 'approved' | 'rejected';
 type KycDecision = 'approved' | 'rejected' | 'resubmission_required';
 
 interface UserProfile { id: string; email?: string; full_name?: string; phone_number?: string; phone?: string; role?: AccountRole; kyc_status?: ProfileKycStatus; created_at: string; updated_at?: string; address?: string; residential_address?: string; city?: string; vehicle_type?: string; plate_number?: string; driver_license_no?: string; business_name?: string; business_type?: string; tax_id?: string; [key: string]: unknown; }
-interface KycSubmission { id: string; profile_id: string; target_role?: CustomerRole | string; status?: ProfileKycStatus; rejection_reason?: string; submitted_at?: string; reviewed_at?: string; reviewer_id?: string; created_at?: string; updated_at?: string; }
+interface KycSubmission { id: string; profile_id: string; status?: ProfileKycStatus; rejection_reason?: string; submitted_at?: string; created_at?: string; }
 interface KycDocument { id: string; submission_id: string; document_type: string; file_name?: string; storage_path: string; file_size_bytes?: number; created_at?: string; }
 interface KycReviewResult { submission_id: string; profile_id: string; target_role: string; previous_status: string; new_status: string; reviewed_by: string; reviewed_at: string; }
 type Filter = 'pending' | 'approved' | 'rejected' | 'all';
@@ -115,7 +115,7 @@ export default function AdminDashboard() {
     try {
       const [profileResponse, submissionResponse, documentResponse] = await Promise.all([
         supabase.from('profiles').select(ADMIN_DASHBOARD_PROFILE_COLUMNS).order('created_at', { ascending: false }),
-        supabase.from('kyc_submissions').select('*').order('created_at', { ascending: false }),
+        supabase.from('kyc_submissions').select('id, profile_id, status, rejection_reason, submitted_at, created_at').order('created_at', { ascending: false }),
         supabase.from('kyc_documents').select(`id, submission_id, document_type, file_name, storage_path, file_size_bytes, created_at`).order('created_at', { ascending: false }),
       ]);
       if (profileResponse.error) throw new Error(`Unable to load customer profiles: ${profileResponse.error.message}`);
