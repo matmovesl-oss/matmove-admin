@@ -9,7 +9,8 @@ test('Admin trip review uses the shared MatMove MapLibre renderer for visible tr
     readFile(new URL('../src/lib/matmoveMapStyle.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/MatMoveMap.css', import.meta.url), 'utf8'),
   ]);
-  assert.match(review, /<MatMoveMap/);
+  assert.match(review, /import\(['"]@\/components\/MatMoveMap['"]\)/);
+  assert.match(review, /MapComponent \? <MapComponent/);
   assert.match(review, /new maplibre\.Marker/);
   assert.match(review, /mm-admin-trip-route/);
   assert.doesNotMatch(review, /new gm\.Map/);
