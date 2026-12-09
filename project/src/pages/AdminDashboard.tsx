@@ -17,6 +17,8 @@ interface KycDocument { id: string; submission_id: string; document_type: string
 interface KycReviewResult { submission_id: string; profile_id: string; target_role: string; previous_status: string; new_status: string; reviewed_by: string; reviewed_at: string; }
 type Filter = 'pending' | 'approved' | 'rejected' | 'all';
 
+const ADMIN_DASHBOARD_PROFILE_COLUMNS = 'id,email,full_name,phone_number,phone,role,kyc_status,created_at,business_name,plate_number,driver_license_no';
+
 function normalizeRole(role?: string): AccountRole { if (!role) return 'rider'; if (role === 'vendor') return 'merchant'; if (role === 'client') return 'rider'; return role; }
 function roleLabel(role?: string) { const normalized = normalizeRole(role); switch (normalized) { case 'rider': return 'Rider'; case 'driver': return 'Driver'; case 'merchant': return 'Merchant'; case 'admin': return 'Admin'; case 'corporate': return 'Corporate'; default: return normalized.charAt(0).toUpperCase() + normalized.slice(1); } }
 function isCustomerRole(role?: string): role is CustomerRole { const normalized = normalizeRole(role); return normalized === 'rider' || normalized === 'driver' || normalized === 'merchant'; }
@@ -112,7 +114,7 @@ export default function AdminDashboard() {
     setErrorMessage('');
     try {
       const [profileResponse, submissionResponse, documentResponse] = await Promise.all([
-        supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+        supabase.from('profiles').select(ADMIN_DASHBOARD_PROFILE_COLUMNS).order('created_at', { ascending: false }),
         supabase.from('kyc_submissions').select('*').order('created_at', { ascending: false }),
         supabase.from('kyc_documents').select(`id, submission_id, document_type, file_name, storage_path, file_size_bytes, created_at`).order('created_at', { ascending: false }),
       ]);
