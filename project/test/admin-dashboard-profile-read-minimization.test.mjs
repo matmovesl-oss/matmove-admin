@@ -41,11 +41,11 @@ test('Admin dashboard profile fetch uses the explicit projection, not select-sta
 test('Admin dashboard fetches only the KYC submission metadata it renders', () => {
   assert.match(
     source,
-    /supabase\\.from\\('kyc_submissions'\\)\\.select\\('id, profile_id, status, rejection_reason, submitted_at, created_at'\\)/
+    /supabase\.from\('kyc_submissions'\)\.select\('id, profile_id, status, rejection_reason, submitted_at, created_at'\)/
   );
   assert.doesNotMatch(
     source,
-    /supabase\\.from\\('kyc_submissions'\\)\\.select\\(['"]\\*['"]\\)/
+    /supabase\.from\('kyc_submissions'\)\.select\(['"]\*['"]\)/
   );
 });
 
