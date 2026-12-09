@@ -2,11 +2,12 @@ import FullHistoryExports from '@/components/FullHistoryExports';
 import AdminTripReview from '@/components/AdminTripReview';
 import AdminMapPlacesManager from '@/components/AdminMapPlacesManager';
 import { createPortal } from 'react-dom';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { RefreshCw, MapPin, Navigation } from 'lucide-react';
 import AdminLayout from '@/components/AdminLayout';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAdminAccess } from '@/lib/adminAccess';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 
 type Booking = {
   id: string;
@@ -49,6 +50,8 @@ type Feed = {
 
 type Action = 'assign' | 'unassign' | 'cancel';
 
+const MatMoveMap = lazy(() => import('@/components/MatMoveMap'));
+
 function formatFare(val: string | number | null | undefined): string {
   if (val == null || val === '') return 'Fare unavailable';
   const n = Number(val);
@@ -63,46 +66,100 @@ function validRoutePin(value:any):boolean{
   );
 }
 
-function encodeRoutePolyline(points:Array<{lat:number;lng:number}>):string{
-  let previousLat=0,previousLng=0,result='';
-  const encodeValue=(value:number)=>{
-    let current=value<0?~(value<<1):(value<<1);
-    while(current>=0x20){
-      result+=String.fromCharCode((0x20|(current&0x1f))+63);
-      current>>=5;
-    }
-    result+=String.fromCharCode(current+63);
-  };
-  for(const point of points){
-    const lat=Math.round(point.lat*1e5),lng=Math.round(point.lng*1e5);
-    encodeValue(lat-previousLat);encodeValue(lng-previousLng);
-    previousLat=lat;previousLng=lng;
-  }
-  return result;
-}
-
 function DispatchMiniMap({pickupPin,destinationPin}:{pickupPin:Booking['pickupPin'];destinationPin:Booking['destinationPin']}) {
-  const [failed,setFailed]=useState(false);
+  const [mapVisible,setMapVisible]=useState(false);
+  const mapHost=useRef<HTMLDivElement|null>(null);
   const saved=!!pickupPin&&!!destinationPin&&validRoutePin(pickupPin)&&validRoutePin(destinationPin);
-  const token=String(import.meta.env.VITE_MAPBOX_TOKEN||'');
-  const staticUrl=saved&&token
-    ? 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/'+
-      'path-4+2563eb-0.8('+encodeURIComponent(encodeRoutePolyline([pickupPin!,destinationPin!]))+'),'+
-      'pin-s-p+0e8a71('+pickupPin!.lng.toFixed(6)+','+pickupPin!.lat.toFixed(6)+'),'+
-      'pin-s-d+4f46e5('+destinationPin!.lng.toFixed(6)+','+destinationPin!.lat.toFixed(6)+')'+
-      '/auto/260x180@2x?access_token='+encodeURIComponent(token)
-    : '';
-  useEffect(()=>{setFailed(false);},[staticUrl]);
-  const mapAvailable=!!staticUrl&&!failed;
-  return <div className="w-[112px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-    {mapAvailable
-      ? <img src={staticUrl} alt="Map showing the saved pickup and destination route" onError={()=>setFailed(true)} className="block h-[70px] w-full object-cover"/>
-      : <div role="img" aria-label={saved?'Location pins saved':'Pickup or destination location not recorded'} className="flex h-[70px] flex-col items-center justify-center gap-1 bg-slate-100 px-2 text-center">
-          <MapPin size={17} className="text-slate-500"/>
-          <span className="text-[9px] font-semibold leading-tight text-slate-600">{saved?'Pins saved':'No GPS pins'}</span>
-        </div>}
-    <span className="block truncate px-1 py-1 text-center text-[9px] font-semibold text-slate-500">{mapAvailable?'Pickup · Destination':saved?'Location pins saved':'No GPS pins'}</span>
-  </div>;
+
+  // Only initialize WebGL when a booking thumbnail is near the visible viewport.
+  useEffect(()=>{
+    const element=mapHost.current;
+    if(!saved||mapVisible||!element)return;
+    if(typeof IntersectionObserver==='undefined'){setMapVisible(true);return;}
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){
+        setMapVisible(true);
+        observer.disconnect();
+      }
+    },{rootMargin:'160px'});
+    observer.observe(element);
+    return()=>observer.disconnect();
+  },[saved,mapVisible]);
+
+  const center:[number,number]=pickupPin&&destinationPin
+    ? [(pickupPin.lng+destinationPin.lng)/2,(pickupPin.lat+destinationPin.lat)/2]
+    : [-13.2290,8.4808];
+
+  const handleMapReady=(map:MapLibreMap|null)=>{
+    if(!map||!pickupPin||!destinationPin)return;
+    const route={
+      type:'Feature' as const,
+      properties:{},
+      geometry:{
+        type:'LineString' as const,
+        coordinates:[[pickupPin.lng,pickupPin.lat],[destinationPin.lng,destinationPin.lat]],
+      },
+    };
+    const pins={
+      type:'FeatureCollection' as const,
+      features:[
+        {type:'Feature' as const,properties:{kind:'pickup'},geometry:{type:'Point' as const,coordinates:[pickupPin.lng,pickupPin.lat]}},
+        {type:'Feature' as const,properties:{kind:'destination'},geometry:{type:'Point' as const,coordinates:[destinationPin.lng,destinationPin.lat]}},
+      ],
+    };
+    map.addSource('dispatch-mini-route',{type:'geojson',data:route});
+    map.addLayer({
+      id:'dispatch-mini-route',
+      type:'line',
+      source:'dispatch-mini-route',
+      layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':'#2563eb','line-width':3,'line-opacity':0.88},
+    });
+    map.addSource('dispatch-mini-pins',{type:'geojson',data:pins});
+    map.addLayer({
+      id:'dispatch-mini-pins',
+      type:'circle',
+      source:'dispatch-mini-pins',
+      paint:{
+        'circle-radius':4,
+        'circle-color':['match',['get','kind'],'pickup','#0e8a71','#4f46e5'],
+        'circle-stroke-color':'#ffffff',
+        'circle-stroke-width':1.5,
+      },
+    });
+    map.fitBounds(
+      [
+        [Math.min(pickupPin.lng,destinationPin.lng),Math.min(pickupPin.lat,destinationPin.lat)],
+        [Math.max(pickupPin.lng,destinationPin.lng),Math.max(pickupPin.lat,destinationPin.lat)],
+      ],
+      {padding:10,maxZoom:14,duration:0},
+    );
+  };
+
+  return (
+    <div className="w-[112px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+      <div ref={mapHost} className="h-[70px] w-full">
+        {saved&&mapVisible
+          ? <Suspense fallback={<div role="status" className="flex h-[70px] items-center justify-center text-[9px] font-semibold text-slate-500">Loading route…</div>}>
+              <MatMoveMap
+                center={center}
+                zoom={12}
+                minHeight={70}
+                attributionCompact
+                className="h-full w-full"
+                ariaLabel="Map showing the saved pickup and destination route"
+                onMapReady={handleMapReady}
+              />
+            </Suspense>
+          : <div role="img" aria-label={saved?'Saved pickup and destination route preview':'Pickup or destination location not recorded'} className="flex h-[70px] flex-col items-center justify-center gap-1 bg-slate-100 px-2 text-center">
+              <MapPin size={17} className="text-slate-500"/>
+              <span className="text-[9px] font-semibold leading-tight text-slate-600">{saved?'Route preview':'No GPS pins'}</span>
+            </div>}
+      </div>
+      <span className="block truncate px-1 pt-1 text-center text-[9px] font-semibold text-slate-500">{saved?'Pickup · Destination':'No GPS pins'}</span>
+      {saved&&<span className="block truncate px-1 pb-1 text-center text-[8px] text-slate-500">© OpenStreetMap</span>}
+    </div>
+  );
 }
 
 function StaleRideTickets({enabled,onOpen}:{enabled:boolean;onOpen:(bookingId:string)=>void}){

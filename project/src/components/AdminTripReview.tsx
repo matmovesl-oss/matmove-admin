@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {supabase} from '@/lib/supabase';
 import {canAccess,useAdminAccess} from '@/lib/adminAccess';
 import {loadAdminMap} from '@/lib/adminMap';
+import type {Map as MapLibreMap, Marker as MapLibreMarker, GeoJSONSource} from 'maplibre-gl';
+
 const visible=()=>document.visibilityState!=='hidden';
 const point=(p:any)=>p&&typeof p.lat==='number'&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&typeof p.lng==='number'&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180;
 const time=(v:unknown)=>v&&Number.isFinite(Date.parse(String(v)))?new Date(String(v)).toLocaleString():'Not recorded';
@@ -16,9 +18,10 @@ export default function AdminTripReview({userId,bookingId}:{userId:string;bookin
  const stamp=JSON.stringify([userId,bookingId,allowed,access?.is_active,access?.is_owner,[...(access?.permissions||[])].sort()]);
  const current=useRef(stamp);current.current=stamp;
  const [loadedStamp,setLoadedStamp]=useState('');
+ const [MapComponent,setMapComponent]=useState<any>(null);
  const [data,setData]=useState<any>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[mapError,setMapError]=useState(''),[mapReady,setMapReady]=useState(false);
  const [actionNote,setActionNote]=useState(''),[actionBusy,setActionBusy]=useState(false),[actionNotice,setActionNotice]=useState(''),[actionError,setActionError]=useState('');
- const host=useRef<HTMLDivElement|null>(null),map=useRef<any>(null),markers=useRef<Record<string,any>>({}),routeLine=useRef<any>(null),centered=useRef(false);
+ const map=useRef<MapLibreMap|null>(null),markers=useRef<Record<string,MapLibreMarker>>({}),centered=useRef(false);
  const [fallbackPins,setFallbackPins]=useState<{pickupPin:any;destinationPin:any}>({pickupPin:null,destinationPin:null});
  useEffect(()=>{let live=true,busy=false,epoch=0;let controller:AbortController|null=null;setData(null);setError('');setLoading(allowed);
   async function read(){if(!live||busy||!allowed||document.visibilityState==='hidden')return;busy=true;const n=epoch,requestStamp=stamp;controller=new AbortController();const timer=setTimeout(()=>controller?.abort(),10000);
@@ -34,10 +37,9 @@ export default function AdminTripReview({userId,bookingId}:{userId:string;bookin
   void read();const poll=setInterval(()=>{setData((old:any)=>old&&Date.now()-Date.parse(old.serverTime)>45000?{...old,driverPosition:null,customerPosition:null}:old);void read();},10000);document.addEventListener('visibilitychange',hidden);
   return()=>{live=false;epoch++;controller?.abort();clearInterval(poll);document.removeEventListener('visibilitychange',hidden);};
  },[stamp,allowed,retry,userId,bookingId]);
- useEffect(()=>{let live=true;setMapReady(false);setMapError('');if(!allowed)return;
-  loadAdminMap().then(()=>{if(!live||!host.current)return;const gm=(window as any).google.maps;map.current=new gm.Map(host.current,{mapId:import.meta.env.VITE_GOOGLE_MAP_ID?.trim()||undefined,center:{lat:8.4808,lng:-13.229},zoom:13,gestureHandling:'greedy',streetViewControl:false,mapTypeControl:false});centered.current=false;setMapReady(true);}).catch(e=>{if(live)setMapError(e.message);});
-  return()=>{live=false;Object.values(markers.current).forEach(m=>m.setMap(null));markers.current={};map.current=null;};
- },[allowed,bookingId,retry]);
+ useEffect(()=>{setMapReady(false);setMapError('');centered.current=false;map.current=null;Object.values(markers.current).forEach(marker=>marker.remove());markers.current={};},[bookingId,retry]);
+ const onTripMapReady=(instance:MapLibreMap|null)=>{map.current=instance;if(!instance){Object.values(markers.current).forEach(marker=>marker.remove());markers.current={};setMapReady(false);return;}setMapError('');centered.current=false;setMapReady(true);};
+ useEffect(()=>{if(typeof window==='undefined')return;let live=true;void import('@/components/MatMoveMap').then(module=>{if(live)setMapComponent(()=>module.default);}).catch(error=>{if(live)setMapError(error?.message||'The MatMove map renderer could not load.');});return()=>{live=false;};},[]);
  const safe=allowed&&loadedStamp===stamp?data:null;
  const cashReturnReady=safe?.cashPayment?.returnStatus==='both_confirmed';
  const paymentTransfers=safe?.payment?.transfers||[];
@@ -108,45 +110,66 @@ export default function AdminTripReview({userId,bookingId}:{userId:string;bookin
  }
 
  useEffect(()=>{
-  if(!mapReady||!map.current||!safe)return;
+  if(!mapReady||!safe)return;
   let live=true;
   setFallbackPins({pickupPin:null,destinationPin:null});
-  const gm=(window as any).google.maps,geocoder=new gm.Geocoder();
-  const lookup=(address:string)=>new Promise<any>(resolve=>{
-   if(!address?.trim()){resolve(null);return;}
-   geocoder.geocode({address:`${address}, Freetown, Sierra Leone`},(results:any,status:string)=>{
-    if(status==='OK'&&results?.[0]?.geometry?.location){
-     const pos=results[0].geometry.location;resolve({lat:pos.lat(),lng:pos.lng()});
-    }else resolve(null);
+  void loadAdminMap().then(()=>{
+   if(!live)return;
+   const gm=(window as any).google.maps,geocoder=new gm.Geocoder();
+   const lookup=(address:string)=>new Promise<any>(resolve=>{
+    if(!address?.trim()){resolve(null);return;}
+    geocoder.geocode({address:`${address}, Freetown, Sierra Leone`},(results:any,status:string)=>{
+     if(status==='OK'&&results?.[0]?.geometry?.location){
+      const pos=results[0].geometry.location;resolve({lat:pos.lat(),lng:pos.lng()});
+     }else resolve(null);
+    });
    });
-  });
-  const pickupJob=safe.pickupPin?Promise.resolve(safe.pickupPin):lookup(safe.pickup);
-  const destinationJob=safe.destinationPin?Promise.resolve(safe.destinationPin):lookup(safe.destination);
-  void Promise.all([pickupJob,destinationJob]).then(([pickupPin,destinationPin])=>{
-   if(live)setFallbackPins({pickupPin,destinationPin});
-  });
+   const pickupJob=safe.pickupPin?Promise.resolve(safe.pickupPin):lookup(safe.pickup);
+   const destinationJob=safe.destinationPin?Promise.resolve(safe.destinationPin):lookup(safe.destination);
+   void Promise.all([pickupJob,destinationJob]).then(([pickupPin,destinationPin])=>{
+    if(live)setFallbackPins({pickupPin,destinationPin});
+   });
+  }).catch(error=>{if(live)setMapError(error?.message||'Location lookup is unavailable.');});
   return()=>{live=false;};
  },[mapReady,bookingId,retry,safe?.pickup,safe?.destination,safe?.pickupPin?.lat,safe?.pickupPin?.lng,safe?.destinationPin?.lat,safe?.destinationPin?.lng]);
  const pickupPin=safe?.pickupPin||fallbackPins.pickupPin;
  const destinationPin=safe?.destinationPin||fallbackPins.destinationPin;
  useEffect(()=>{
-  if(!mapReady||!map.current)return;
-  const gm=(window as any).google.maps;
-  const values:any={A:pickupPin,B:destinationPin,D:safe?.driverPosition,C:safe?.customerPosition};
-  for(const[label,p]of Object.entries(values)){
-   if(!p){markers.current[label]?.setMap(null);delete markers.current[label];continue;}
-   if(!markers.current[label])markers.current[label]=new gm.Marker({map:map.current,position:p,label,title:({A:'Pickup',B:'Destination',D:'Driver (fresh GPS)',C:'Customer (fresh GPS)'})[label]});
-   else markers.current[label].setPosition(p);
-  }
-  if(pickupPin&&destinationPin){
-   const path=[pickupPin,destinationPin];
-   if(!routeLine.current)routeLine.current=new gm.Polyline({map:map.current,path,geodesic:true,strokeColor:'#2563eb',strokeOpacity:.85,strokeWeight:4});
-   else{routeLine.current.setMap(map.current);routeLine.current.setPath(path);}
-  }else if(routeLine.current)routeLine.current.setMap(null);
-  if(!centered.current&&pickupPin){
-   const bounds=new gm.LatLngBounds();Object.values(values).filter(Boolean).forEach((p:any)=>bounds.extend(p));
-   map.current.fitBounds(bounds,45);centered.current=true;
-  }
+  const instance=map.current;
+  if(!mapReady||!instance)return;
+  let live=true;
+  void import('maplibre-gl').then(maplibre=>{
+   if(!live||map.current!==instance)return;
+   const values:any={A:pickupPin,B:destinationPin,D:safe?.driverPosition,C:safe?.customerPosition};
+   const labels:any={A:'Pickup',B:'Destination',D:'Driver (fresh GPS)',C:'Customer (fresh GPS)'};
+   const colors:any={A:'#0f9f75',B:'#2563eb',D:'#0b8f72',C:'#0284c7'};
+   for(const[label,p]of Object.entries(values)){
+    if(!p){markers.current[label]?.remove();delete markers.current[label];continue;}
+    if(!markers.current[label]){
+     const element=document.createElement('div');
+     element.className='mm-admin-trip-marker';
+     element.textContent=label;
+     element.style.backgroundColor=colors[label];
+     element.setAttribute('role','img');
+     element.setAttribute('aria-label',labels[label]);
+     markers.current[label]=new maplibre.Marker({element,anchor:'center'}).setLngLat([(p as any).lng,(p as any).lat]).addTo(instance);
+    }else markers.current[label].setLngLat([(p as any).lng,(p as any).lat]);
+   }
+   const routeData:any={type:'FeatureCollection',features:pickupPin&&destinationPin?[{type:'Feature',properties:{kind:'trip-route'},geometry:{type:'LineString',coordinates:[[pickupPin.lng,pickupPin.lat],[destinationPin.lng,destinationPin.lat]]}}]:[]};
+   const routeSource=instance.getSource('mm-admin-trip-route') as GeoJSONSource|undefined;
+   if(routeSource)routeSource.setData(routeData);
+   else{
+    instance.addSource('mm-admin-trip-route',{type:'geojson',data:routeData});
+    instance.addLayer({id:'mm-admin-trip-route-line',type:'line',source:'mm-admin-trip-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#2563eb','line-width':4,'line-opacity':.85}},instance.getLayer('mm-place-labels')?'mm-place-labels':undefined);
+   }
+   if(!centered.current&&Object.values(values).some(Boolean)){
+    const bounds=new maplibre.LngLatBounds();
+    Object.values(values).filter(Boolean).forEach((p:any)=>bounds.extend([p.lng,p.lat]));
+    instance.fitBounds(bounds,{padding:45,maxZoom:15});
+    centered.current=true;
+   }
+  }).catch(error=>{if(live)setMapError(error?.message||'The trip map could not be updated.');});
+  return()=>{live=false;};
  },[safe,mapReady,pickupPin,destinationPin]);
  if(!allowed)return null;
  return <section aria-label="Admin trip details" className="border-b pb-4">
@@ -163,7 +186,7 @@ export default function AdminTripReview({userId,bookingId}:{userId:string;bookin
    </div>
    <aside className="min-w-0 space-y-2 lg:sticky lg:top-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Request map</h3><span className="text-xs text-slate-500">{safe?.trackingActive?'Live GPS when fresh':'Saved pickup and destination'}</span></div>
-    {mapError ? <div role="img" aria-label="Trip map preview unavailable; saved pickup and destination details remain available" className="flex h-[360px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center"><span className="grid h-14 w-14 place-items-center rounded-full bg-white text-slate-500 shadow-sm"><svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b className="text-sm text-slate-700">Trip locations</b><span className="max-w-xs text-xs text-slate-500">Pickup and destination details are saved. Full trip information remains available below.</span></div> : <div ref={host} aria-label="Admin trip tracking map" className="h-[360px] w-full rounded-xl border bg-slate-100"/>}
+    {mapError ? <div role="img" aria-label="Trip map preview unavailable; saved pickup and destination details remain available" className="flex h-[360px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center"><span className="grid h-14 w-14 place-items-center rounded-full bg-white text-slate-500 shadow-sm"><svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b className="text-sm text-slate-700">Trip locations</b><span className="max-w-xs text-xs text-slate-500">Pickup and destination details are saved. Full trip information remains available below.</span><button type="button" onClick={()=>{setMapError('');setRetry(n=>n+1);}} className="min-h-9 rounded-lg border px-3 text-xs font-semibold">Retry map</button></div> : <div aria-label="Admin trip tracking map" className="h-[360px] w-full overflow-hidden rounded-xl border bg-slate-100">{MapComponent ? <MapComponent center={[-13.229,8.4808]} zoom={13} className="h-full w-full" ariaLabel="Admin trip tracking map of Sierra Leone" onMapReady={onTripMapReady} onMapError={(message:string)=>setMapError(message||'The MatMove trip map could not load.')}/> : <div role="status" className="grid h-full place-items-center text-xs text-slate-500">Loading MatMove map…</div>}</div>}
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600"><span>A · Pickup</span><span>B · Destination</span><span>D · Driver</span><span>C · Customer</span></div>
     <p role="status" className="text-xs text-slate-600">{!safe?'Select a request to load its map.':!safe.trackingActive?'Live tracking is closed for this trip.':safe.driverPosition? `Driver GPS received ${time(safe.driverPosition.receivedAt)} · accuracy about ${Math.ceil(safe.driverPosition.accuracy)} m.`:'Waiting for the driver. Fresh GPS has not arrived yet; the saved route remains visible.'}</p>
     {safe&&(!pickupPin||!destinationPin)&&<p className="text-xs text-amber-800">One or more saved GPS coordinates are missing. MatMove is attempting an address lookup; an unverified location will not be shown as a live position.</p>}
