@@ -48,3 +48,18 @@ test('Admin dashboard fetches only the KYC submission metadata it renders', () =
     /supabase\\.from\\('kyc_submissions'\\)\\.select\\(['"]\\*['"]\\)/
   );
 });
+
+test('retired broad-read KYC helper stays absent while active KYC uses the authorised queue RPC', async () => {
+  const { access } = await import('node:fs/promises');
+  await assert.rejects(
+    access(new URL('../src/services/adminService.ts', import.meta.url)),
+    { code: 'ENOENT' }
+  );
+
+  const kycPage = await readFile(
+    new URL('../src/pages/KycPage.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(kycPage, /rpc\(['"]matmove_admin_kyc_queue_page['"]/);
+  assert.match(kycPage, /rpc\(['"]matmove_review_customer_kyc['"]/);
+});
