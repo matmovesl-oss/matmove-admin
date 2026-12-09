@@ -15,6 +15,8 @@ export type MatMoveMapProps = {
   ariaLabel?: string;
   showNavigationControls?: boolean;
   showErrorDetails?: boolean;
+  minHeight?: number;
+  attributionCompact?: boolean;
   onMapReady?: (map: maplibregl.Map | null) => void;
   onMapError?: (message: string) => void;
 };
@@ -84,6 +86,8 @@ export default function MatMoveMap({
   ariaLabel = 'MatMove map of Sierra Leone',
   showNavigationControls = false,
   showErrorDetails = false,
+  minHeight = 220,
+  attributionCompact = false,
   onMapReady,
   onMapError,
 }: MatMoveMapProps) {
@@ -144,7 +148,7 @@ export default function MatMoveMap({
 
       map.current = instance;
       instance.addControl(
-        new maplibregl.AttributionControl({ compact: false }),
+        new maplibregl.AttributionControl({ compact: attributionCompact }),
         'bottom-right',
       );
 
@@ -238,12 +242,14 @@ export default function MatMoveMap({
       className={`mm-maplibre relative h-full min-h-[220px] w-full overflow-hidden ${className}`.trim()}
       data-map-theme="light"
       data-map-state={state}
+      style={{ minHeight }}
     >
       <div
         ref={host}
         className="relative block h-full min-h-[220px] w-full"
         role="presentation"
         aria-label={ariaLabel}
+        style={{ minHeight }}
       />
       {state === 'loading' && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-100/35 px-4 text-center text-xs font-medium text-slate-500" role="status">
