@@ -12,7 +12,6 @@ import { supabase } from './supabase';
 import type {
   AuditLog,
   FraudLog,
-  KycQueueItem,
   Wallet,
   WalletTransaction,
   WithdrawalRequest,
