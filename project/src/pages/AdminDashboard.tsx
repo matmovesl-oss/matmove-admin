@@ -12,10 +12,11 @@ type OperationalKycStatus = 'pending' | 'approved' | 'rejected';
 type KycDecision = 'approved' | 'rejected' | 'resubmission_required';
 
 interface UserProfile { id: string; email?: string; full_name?: string; phone_number?: string; phone?: string; role?: AccountRole; kyc_status?: ProfileKycStatus; created_at: string; updated_at?: string; address?: string; residential_address?: string; city?: string; vehicle_type?: string; plate_number?: string; driver_license_no?: string; business_name?: string; business_type?: string; tax_id?: string; [key: string]: unknown; }
-interface KycSubmission { id: string; profile_id: string; target_role?: CustomerRole | string; status?: ProfileKycStatus; rejection_reason?: string; submitted_at?: string; reviewed_at?: string; reviewer_id?: string; created_at?: string; updated_at?: string; }
+interface KycSubmission { id: string; profile_id: string; target_role: CustomerRole | string; status?: ProfileKycStatus; rejection_reason?: string; submitted_at?: string; created_at?: string; review_version: number; }
 interface KycDocument { id: string; submission_id: string; document_type: string; file_name?: string; storage_path: string; file_size_bytes?: number; created_at?: string; }
-interface KycReviewResult { submission_id: string; profile_id: string; target_role: string; previous_status: string; new_status: string; reviewed_by: string; reviewed_at: string; }
 type Filter = 'pending' | 'approved' | 'rejected' | 'all';
+
+const ADMIN_DASHBOARD_PROFILE_COLUMNS = 'id,email,full_name,phone_number,phone,role,kyc_status,created_at,business_name,plate_number,driver_license_no';
 
 function normalizeRole(role?: string): AccountRole { if (!role) return 'rider'; if (role === 'vendor') return 'merchant'; if (role === 'client') return 'rider'; return role; }
 function roleLabel(role?: string) { const normalized = normalizeRole(role); switch (normalized) { case 'rider': return 'Rider'; case 'driver': return 'Driver'; case 'merchant': return 'Merchant'; case 'admin': return 'Admin'; case 'corporate': return 'Corporate'; default: return normalized.charAt(0).toUpperCase() + normalized.slice(1); } }
@@ -112,8 +113,8 @@ export default function AdminDashboard() {
     setErrorMessage('');
     try {
       const [profileResponse, submissionResponse, documentResponse] = await Promise.all([
-        supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-        supabase.from('kyc_submissions').select('*').order('created_at', { ascending: false }),
+        supabase.from('profiles').select(ADMIN_DASHBOARD_PROFILE_COLUMNS).order('created_at', { ascending: false }),
+        supabase.from('kyc_submissions').select('id, profile_id, target_role, status, rejection_reason, submitted_at, created_at, review_version').order('created_at', { ascending: false }),
         supabase.from('kyc_documents').select(`id, submission_id, document_type, file_name, storage_path, file_size_bytes, created_at`).order('created_at', { ascending: false }),
       ]);
       if (profileResponse.error) throw new Error(`Unable to load customer profiles: ${profileResponse.error.message}`);
@@ -150,8 +151,8 @@ export default function AdminDashboard() {
     const onOnline = () => { void fetchProfiles(); };
     window.addEventListener?.('online', onOnline);
     const channel = supabase.channel('admin-kyc-live-data')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => { void fetchProfiles(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'kyc_submissions' }, () => { void fetchProfiles(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', select: ['id'] }, () => { void fetchProfiles(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kyc_submissions', select: ['id'] }, () => { void fetchProfiles(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kyc_documents' }, () => { void fetchProfiles(); })
       .subscribe();
     return () => { window.removeEventListener?.('online', onOnline); void supabase.removeChannel(channel); };
@@ -212,14 +213,13 @@ export default function AdminDashboard() {
   const performKycReview = async (userId: string, decision: KycDecision, reason?: string) => {
     const submission = getSubmissionForUser(userId);
     if (!submission) { setErrorMessage('No KYC submission exists for this customer. The review cannot be completed.'); return; }
-    if ((decision === 'rejected' || decision === 'resubmission_required') && !reason?.trim()) { setErrorMessage('A reason is required for this KYC decision.'); return; }
+    if (!Number.isSafeInteger(submission.review_version) || submission.review_version < 0) { setErrorMessage('The review version is unavailable. Refresh the verification queue before reviewing.'); return; }
+    if (decision !== 'approved' && (!reason?.trim() || reason.trim().length < 3 || reason.trim().length > 2000)) { setErrorMessage('Enter a review reason between 3 and 2000 characters.'); return; }
     setActionLoading(true); setErrorMessage('');
     try {
-      const { data, error } = await supabase.rpc('review_kyc_submission', { p_submission_id: submission.id, p_decision: decision, p_rejection_reason: reason?.trim() || null });
+      const { error } = await supabase.rpc('matmove_review_customer_kyc', { p_profile: userId, p_submission: submission.id, p_expected_version: submission.review_version, p_decision: decision, p_reason: reason?.trim() || '' });
       if (error) throw new Error(error.message);
-      const result = Array.isArray(data) ? (data[0] as KycReviewResult | undefined) : (data as KycReviewResult | null);
       await fetchProfiles();
-      if (result) { setSelectedUser((current) => current?.id === userId ? profiles.find((profile) => profile.id === userId) || current : current); }
       setShowRejectDialog(false); setRejectionReason('');
     } catch (error) { setErrorMessage(error instanceof Error ? error.message : 'The verification action could not be completed.'); } 
     finally { setActionLoading(false); }
@@ -258,7 +258,7 @@ export default function AdminDashboard() {
   const selectedSubmission = selectedUser ? getSubmissionForUser(selectedUser.id) : null;
   const selectedDocuments = selectedUser ? getDocumentsForUser(selectedUser.id) : [];
   const selectedKycStatus = getEffectiveKycStatus(selectedUser, selectedSubmission);
-  const selectedRole = selectedUser ? normalizeRole(selectedUser.role) : null;
+  const selectedRole = selectedUser ? normalizeRole(selectedSubmission?.target_role || selectedUser.role) : null;
   const selectedPhone = selectedUser?.phone || selectedUser?.phone_number || '';
   const selectStatus = (nextFilter: Filter) => { setFilter(nextFilter); setSelectedUser(null); };
   const financialError = walletsError || withdrawalsError;
@@ -377,8 +377,8 @@ export default function AdminDashboard() {
               <div className="p-8 text-center"><ShieldCheck size={38} className="mx-auto mb-3 text-slate-200" /><p className="font-semibold text-slate-600 text-sm">No applications found</p></div>
             ) : (
               filteredProfiles.map((user) => {
-                const role = normalizeRole(user.role);
                 const submission = getSubmissionForUser(user.id);
+                const role = normalizeRole(submission?.target_role || user.role);
                 const status = getEffectiveKycStatus(user, submission);
                 const phone = user.phone || user.phone_number || 'No phone';
                 return (
