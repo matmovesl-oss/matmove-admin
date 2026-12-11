@@ -108,3 +108,26 @@ test('other Admin profile entry points keep explicit column projections', async 
     );
   }
 });
+
+test('Admin profile and KYC realtime subscriptions select only row identifiers', async () => {
+  assert.match(source, /table: 'profiles', select: \['id'\]/);
+  assert.match(source, /table: 'kyc_submissions', select: \['id'\]/);
+
+  const layout = await readFile(
+    new URL('../src/components/AdminLayout.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(
+    layout,
+    /table === 'profiles' \|\| table === 'kyc_submissions' \? \{ select: \['id'\] \} : \{\}/
+  );
+
+  const moneyOperations = await readFile(
+    new URL('../src/components/AdminMoneyOperations.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(
+    moneyOperations,
+    /table:'profiles',select:\['id'\]/
+  );
+});
