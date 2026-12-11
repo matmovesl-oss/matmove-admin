@@ -74,3 +74,37 @@ test('retired broad-read KYC helper stays absent while active KYC uses the autho
   assert.match(kycPage, /rpc\(['"]matmove_admin_kyc_queue_page['"]/);
   assert.match(kycPage, /rpc\(['"]matmove_review_customer_kyc['"]/);
 });
+
+
+test('Admin wallet enrichment reads only the profile fields it uses', async () => {
+  const hooks = await readFile(
+    new URL('../src/lib/hooks.ts', import.meta.url),
+    'utf8'
+  );
+  assert.match(
+    hooks,
+    /\.from\('profiles'\)\s*\.select\('id,full_name,first_name,last_name,phone,phone_number,role,kyc_status'\)/
+  );
+  assert.doesNotMatch(
+    hooks,
+    /\.from\('profiles'\)\s*\.select\(['"]\*['"]\)/
+  );
+  assert.doesNotMatch(hooks, /\.select\(['"]\*, driver_profiles\(\*\)['"]\)/);
+});
+
+test('other Admin profile entry points keep explicit column projections', async () => {
+  const paths = [
+    '../src/pages/UsersPage.tsx',
+    '../src/pages/FinancialsPage.tsx',
+    '../src/pages/CivitasAdministrativePage.tsx',
+    '../src/pages/ComplianceDashboard.tsx',
+  ];
+  for (const path of paths) {
+    const page = await readFile(new URL(path, import.meta.url), 'utf8');
+    assert.doesNotMatch(
+      page,
+      /\.from\(['"]profiles['"]\)\s*\.select\(['"]\*['"]\)/,
+      `${path} must not read every profile column`
+    );
+  }
+});
