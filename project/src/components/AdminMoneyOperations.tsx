@@ -41,7 +41,7 @@ export default function AdminMoneyOperations({kind}:{kind:Kind}){
    if(kind==='payroll'){
     void search('');
     rosterChannel=supabase.channel('matmove-admin-payroll-roster')
-      .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>{void search('');})
+      .on('postgres_changes',{event:'*',schema:'public',table:'profiles',select:['id']},()=>{void search('');})
       .subscribe();
    }
   }

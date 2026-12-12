@@ -183,7 +183,13 @@ export default function AdminLayout({
     };
     const listen = (allowed: boolean, table: string, event: 'INSERT' | 'UPDATE', label: string, path: string) => {
       if (!allowed) return;
-      channel.on('postgres_changes', { event, schema: 'public', table }, () => notify(label, path));
+      const filter = {
+        event,
+        schema: 'public',
+        table,
+        ...(table === 'profiles' || table === 'kyc_submissions' ? { select: ['id'] } : {}),
+      };
+      channel.on('postgres_changes', filter, () => notify(label, path));
       subscriptions += 1;
     };
 

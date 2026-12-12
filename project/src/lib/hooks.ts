@@ -12,57 +12,10 @@ import { supabase } from './supabase';
 import type {
   AuditLog,
   FraudLog,
-  KycQueueItem,
   Wallet,
   WalletTransaction,
   WithdrawalRequest,
 } from './types';
-
-export function useKycQueue() {
-  const [items, setItems] =
-    useState<KycQueueItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] =
-    useState<string | null>(null);
-  const hasSnapshot = useRef(false);
-
-  const fetch = useCallback(async () => {
-    if (!hasSnapshot.current) setLoading(true);
-    setError(null);
-
-    try {
-      const {
-        data,
-        error: err,
-      } = await supabase
-        .from('profiles')
-        .select('*, driver_profiles(*)')
-        .order('created_at', {
-          ascending: false,
-        });
-
-      if (err) throw err;
-
-      setItems((data || []) as KycQueueItem[]);
-      hasSnapshot.current = true;
-    } catch (e: any) {
-      setError(e.message || 'KYC queue refresh failed.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetch();
-  }, [fetch]);
-
-  return {
-    items,
-    loading,
-    error,
-    refetch: fetch,
-  };
-}
 
 const buildOwnerName = (profile?: any) => {
   if (!profile) return 'Unknown customer';
@@ -119,10 +72,7 @@ export function useWallets() {
 
         supabase
           .from('profiles')
-          .select('*')
-          .order('created_at', {
-            ascending: false,
-          }),
+          .select('id,full_name,first_name,last_name,phone,phone_number,role,kyc_status'),
       ]);
 
       if (walletRes.error) {
