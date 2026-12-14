@@ -158,7 +158,7 @@ test('feature-management page and route are Main Owner-only and require an expli
 });
 
 test('feature migration uses default OFF, denies browser table/function access, and writes immutable actor audit events',async()=>{
-  const sql=await readFile(new URL('../supabase/migrations/20261214141500_matmove_owner_feature_management_v1.sql',import.meta.url),'utf8');
+  const sql=await readFile(new URL('../supabase/migrations/20261214151312_matmove_owner_feature_management_v1.sql',import.meta.url),'utf8');
   const pg=new PGlite({postgresqlconf:['shared_buffers=16MB','max_connections=10','work_mem=1MB']});
   try{
     await pg.exec(`
