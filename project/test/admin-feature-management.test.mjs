@@ -149,10 +149,12 @@ test('feature-management page and route are Main Owner-only and require an expli
   const page=await readFile(new URL('../src/pages/FeatureManagementPage.tsx',import.meta.url),'utf8');
   const app=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8');
   const layout=await readFile(new URL('../src/components/AdminLayout.tsx',import.meta.url),'utf8');
+  const staffApi=await readFile(new URL('../api/admin-staff.js',import.meta.url),'utf8');
   assert.match(page,/access\?\.is_active === true && access\?\.is_owner === true/);
   assert.match(page,/role="dialog"/);
   assert.match(page,/Confirm activation/);
-  assert.match(page,/adminFetch\('\/api\/admin-feature-management'/);
+  assert.match(page,/adminFetch\('\/api\/admin-staff\?view=feature-management'/);
+  assert.match(staffApi,/view==='feature-management'\)return featureManagement\(req,res\)/);
   assert.match(app,/path="\/feature-management".*access\.is_owner === true/);
   assert.match(layout,/item\.key === 'owner-controls'\) return owner/);
 });
