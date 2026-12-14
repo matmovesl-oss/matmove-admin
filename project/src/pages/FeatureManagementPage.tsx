@@ -38,7 +38,7 @@ export default function FeatureManagementPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await adminFetch('/api/admin-feature-management', {method: 'GET'});
+      const response = await adminFetch('/api/admin-staff?view=feature-management', {method: 'GET'});
       setState(await readResponse(response));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Owner feature settings could not be loaded.');
@@ -57,7 +57,7 @@ export default function FeatureManagementPage() {
     setError('');
     setNotice('');
     try {
-      const response = await adminFetch('/api/admin-feature-management', {
+      const response = await adminFetch('/api/admin-staff?view=feature-management', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({enabled: pendingValue}),
