@@ -13,7 +13,7 @@ test('Admin Safety & Emergency is isolated behind the existing Customer Support 
   assert.match(app, /EmergencyOperationsPage = lazy\(\(\) => import\('\.\/pages\/EmergencyOperationsPage'\)\)/);
   assert.match(app, /path="\/emergency".*section="support"/);
   assert.match(layout, /name: 'Safety & Emergency', path: '\/emergency'/);
-  assert.match(layout, /paths: \['\/support', '\/emergency'/);
+  assert.match(layout, /key: 'support', name: 'Safety & Emergency', path: '\/emergency'/);
   assert.match(layout, /listen\(liveCanSupport, 'matmove_emergency_incidents'/);
   assert.match(page, /canAccess\(access,'support'\)/);
   assert.match(page, /matmove_emergency_admin_list/);
