@@ -35,6 +35,7 @@ const TransactionsPage = lazy(() => import('./pages/TransactionsPage').then(m =>
 const CashPaymentsPage = lazy(() => import('./pages/CashPaymentsPage'));
 const StaffPasswordPage = lazy(() => import('./pages/StaffPasswordPage'));
 const AppReleasePage = lazy(() => import('./pages/AppReleasePage'));
+const FeatureManagementPage = lazy(() => import('./pages/FeatureManagementPage'));
 const AdminSecurityPage = lazy(() => import('./pages/AdminSecurityPage'));
 const FleetManagementPage = lazy(() => import('./pages/FleetManagementPage'));
 const FleetManagerConsole = lazy(() => import('./pages/FleetManagerConsole'));
@@ -133,6 +134,7 @@ function Console({session,recovery,onRecoveryDone}:{session:any;recovery:boolean
  <Route path="/security" element={<AdminSecurityPage/>}/>
  <Route path="/fleet" element={access.is_owner?<FleetManagementPage/>:<Denied message="Fleet organisation administration is reserved for the Main Owner."/>}/>
  <Route path="/fleet-preview" element={access.is_owner?<FleetDesignPreviewPage/>:<Denied message="Fleet design previews are reserved for the Main Owner."/>}/>
+  <Route path="/feature-management" element={access.is_active === true && access.is_owner === true ? <FeatureManagementPage/> : <Denied message="Owner Controls are reserved for the active, verified Main Owner."/>}/>
   <Route path="/app-releases" element={<Gate access={access} section="staff"><AppReleasePage/></Gate>}/>
  <Route path="/logs" element={<Gate access={access} section="logs"><LogsPage/></Gate>}/>
  <Route path="/audit" element={<Gate access={access} section="logs"><AuditPage/></Gate>}/>
