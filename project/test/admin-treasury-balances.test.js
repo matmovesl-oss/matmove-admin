@@ -55,18 +55,20 @@ async function withPage(name,fn,{api=apiEmpty,db=dbEmpty,grants=access}={}){
 }
 
 import {createHandler as createBalances} from '../api/admin-wallet-balances.js';
-const settings={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',MONIME_API_KEY:'fixture-provider',MONIME_SPACE_ID:'fixture-space',MONIME_ESCROW_ACCOUNT_ID:'fac-escrow',MONIME_PLATFORM_FEE_ACCOUNT_ID:'fac-escrow',MONIME_SPIN_ACCOUNT_ID:'fac-spin',MONIME_MAIN_ACCOUNT_ID:'fac-main',MONIME_REFERRAL_ACCOUNT_ID:'fac-referral'};
+const settings={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',MONIME_API_KEY:'mon_fixture-provider',MONIME_SPACE_ID:'spc-fixture-space',MONIME_ESCROW_ACCOUNT_ID:'fac-escrow',MONIME_PLATFORM_FEE_ACCOUNT_ID:'fac-escrow',MONIME_SPIN_ACCOUNT_ID:'fac-spin',MONIME_MAIN_ACCOUNT_ID:'fac-main',MONIME_REFERRAL_ACCOUNT_ID:'fac-referral'};
 const providerAccount=(id,value=100,currency='SLE')=>({id,currency,balance:{available:{currency,value}}});
 function res(){return{headers:{},code:200,setHeader(k,v){this.headers[k]=v;},status(v){this.code=v;return this;},json(v){this.body=v;return this;}};}
-function fixture({grants=access,campaign={treasury_account:'fac-pinned'},campaignError=null,pages=[{success:true,result:[providerAccount('fac-customer',200),providerAccount('fac-referral',3960),providerAccount('fac-pinned',500)],pagination:{}}],providerError=false}={}){
+function fixture({grants=access,campaign={treasury_account:'fac-pinned'},campaignError=null,pages=[{success:true,result:[providerAccount('fac-customer',200),providerAccount('fac-referral',3960),providerAccount('fac-pinned',500)],pagination:{}}],providerError=false,providerStatus=null,providerHeaders={},providerFailure=null,envPatch={}}={}){
  const calls=[];let page=0;
  const client={auth:{getUser:async()=>({data:{user:{id:uid}},error:null})},rpc:async(name,args)=>{calls.push({kind:'rpc',name,args});if(name==='matmove_admin_server_session_valid')return{data:true,error:null};assert.equal(name,'matmove_admin_access');return{data:grants,error:null};},from(table){calls.push({kind:'db',table});assert.equal(table,'matmove_referral_campaign');const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:campaign,error:campaignError})};return q;}};
- const fetcher=async(url,options)=>{calls.push({kind:'provider',url:String(url),options});return{ok:!providerError,json:async()=>pages[page++]};};
- const handler=createBalances(()=>client,fetcher,settings);
+ const status=providerStatus??(providerError?403:200);
+ const headers={get(name){const key=Object.keys(providerHeaders).find(value=>value.toLowerCase()===name.toLowerCase());return key?providerHeaders[key]:null;}};
+ const fetcher=async(url,options)=>{calls.push({kind:'provider',url:String(url),options});if(providerFailure)throw providerFailure;return{ok:status>=200&&status<300,status,headers,json:async()=>pages[page++]};};
+ const handler=createBalances(()=>client,fetcher,{...settings,...envPatch});
  return{calls,async run(req={method:'GET',headers:{authorization:'Bearer '+aal2Token}}){const r=res();await handler(req,r);return r;}};
 }
 test('financial balance response classifies current and pinned referral funds independently of any UI panel',async()=>{
- const f=fixture(),r=await f.run();assert.equal(r.code,200);assert.deepEqual(r.body.businessAccountIds,['fac-escrow','fac-spin','fac-main','fac-referral','fac-pinned']);assert.deepEqual(r.body.platform.referralAccountIds,['fac-referral','fac-pinned']);assert.equal(r.body.platform.referralAccountId,'fac-referral');assert.equal(r.body.platform.mainAccountId,'fac-main');assert.equal(r.headers['Cache-Control'],'no-store');assert.equal(r.headers.Vary,'Authorization');assert.deepEqual(f.calls.filter(c=>c.kind==='rpc').map(c=>c.name),['matmove_admin_server_session_valid','matmove_admin_access']);assert.equal(f.calls.filter(c=>c.kind==='provider').length,1);const p=f.calls.find(c=>c.kind==='provider');assert.equal(p.options.method,undefined);assert.equal(p.options.headers.Authorization,'Bearer fixture-provider');assert.ok(p.url.startsWith('https://api.monime.io/v1/financial-accounts?'));
+ const f=fixture(),r=await f.run();assert.equal(r.code,200);assert.deepEqual(r.body.businessAccountIds,['fac-escrow','fac-spin','fac-main','fac-referral','fac-pinned']);assert.deepEqual(r.body.platform.referralAccountIds,['fac-referral','fac-pinned']);assert.equal(r.body.platform.referralAccountId,'fac-referral');assert.equal(r.body.platform.mainAccountId,'fac-main');assert.equal(r.headers['Cache-Control'],'no-store');assert.equal(r.headers.Vary,'Authorization');assert.deepEqual(f.calls.filter(c=>c.kind==='rpc').map(c=>c.name),['matmove_admin_server_session_valid','matmove_admin_access']);assert.equal(f.calls.filter(c=>c.kind==='provider').length,1);const p=f.calls.find(c=>c.kind==='provider');assert.equal(p.options.method,undefined);assert.equal(p.options.headers.Authorization,'Bearer mon_fixture-provider');assert.ok(p.url.startsWith('https://api.monime.io/v1/financial-accounts?'));
 });
 test('game-settings staff receive only Spin and cannot inspect referral source or other accounts',async()=>{
  const f=fixture({grants:{...access,is_owner:false,permissions:['games.settings']},pages:[{success:true,result:[providerAccount('fac-spin'),providerAccount('fac-referral')]}]}),r=await f.run();assert.equal(r.code,200);assert.deepEqual(r.body.accounts.map(a=>a.id),['fac-spin']);assert.deepEqual(r.body.businessAccountIds,[]);assert.deepEqual(r.body.platform.referralAccountIds,[]);assert.equal(r.body.platform.referralAccountId,null);assert.equal(r.body.platform.mainAccountId,null);assert.equal(f.calls.filter(c=>c.kind==='db').length,0);
@@ -84,8 +86,42 @@ test('pagination preserves all confirmed accounts but duplicate accounts and rep
  const f=fixture({pages:[{success:true,result:[providerAccount('fac-customer')],pagination:{next:'page-two'}},{success:true,result:[providerAccount('fac-referral')]}]}),r=await f.run();assert.equal(r.code,200);assert.equal(r.body.accounts.length,2);assert.match(f.calls.filter(c=>c.kind==='provider')[1].url,/after=page-two/);
  for(const pages of [[{success:true,result:[providerAccount('fac-customer')],pagination:{next:'again'}},{success:true,result:[providerAccount('fac-customer')]}],[{success:true,result:[],pagination:{next:'again'}},{success:true,result:[],pagination:{next:'again'}}]]){const bad=await fixture({pages}).run();assert.equal(bad.code,502);assert.ok(!bad.body.accounts);}
 });
+test('Monime HTTP failures identify authentication, Space access, rate limits and provider outages without exposing response bodies',async()=>{
+ const cases=[
+  {status:401,match:/Monime rejected the Admin API token/},
+  {status:403,match:/Monime denied access to the configured Space/},
+  {status:429,match:/Monime rate limit reached.*12 seconds/},
+  {status:503,match:/Monime is temporarily unavailable \(HTTP 503\)/}
+ ];
+ for(const item of cases){
+  const f=fixture({providerStatus:item.status,providerHeaders:{'Monime-Request-Id':'req_fixture_123','Retry-After':'12'}}),r=await f.run();
+  assert.equal(r.code,502);assert.match(r.body.error,item.match);assert.equal(r.body.providerStatus,item.status);
+  assert.equal(r.body.providerRequestId,'req_fixture_123');assert.ok(!r.body.accounts);assert.ok(!JSON.stringify(r.body).includes('fixture-provider'));
+ }
+});
+test('network failures and timeouts are distinguished from Monime HTTP permission failures',async()=>{
+ const network=fixture({providerFailure:new TypeError('fetch failed')}),networkResult=await network.run();
+ assert.equal(networkResult.code,503);assert.match(networkResult.body.error,/could not reach Monime/);assert.ok(!networkResult.body.accounts);
+ const timeoutError=Object.assign(new Error('timed out'),{name:'TimeoutError'});
+ const timeout=fixture({providerFailure:timeoutError}),timeoutResult=await timeout.run();
+ assert.equal(timeoutResult.code,504);assert.match(timeoutResult.body.error,/timed out before a response arrived/);assert.ok(!timeoutResult.body.accounts);
+});
+test('production Monime configuration rejects Test or unknown tokens before calling the provider',async()=>{
+ for(const envPatch of [
+  {VERCEL_ENV:'production',MONIME_ENVIRONMENT:'live',MONIME_API_KEY:'mon_test_fixture'},
+  {VERCEL_ENV:'production',MONIME_ENVIRONMENT:'test',MONIME_API_KEY:'mon_fixture'},
+  {VERCEL_ENV:'production',MONIME_ENVIRONMENT:'',MONIME_API_KEY:'mon_fixture'}
+ ]){
+  const f=fixture({envPatch}),r=await f.run();assert.equal(r.code,503);assert.match(r.body.error,/environment configuration does not match/);assert.equal(f.calls.filter(call=>call.kind==='provider').length,0);
+ }
+});
+test('production Monime Live configuration accepts a matching Live token and Space',async()=>{
+ const f=fixture({envPatch:{VERCEL_ENV:'production',MONIME_ENVIRONMENT:'live',MONIME_API_KEY:'mon_live_fixture'}}),r=await f.run();
+ assert.equal(r.code,200);assert.equal(f.calls.filter(call=>call.kind==='provider').length,1);
+});
 test('provider failure and wrong HTTP methods never return partial customer totals or mutate funds',async()=>{
- const f=fixture({providerError:true}),r=await f.run();assert.equal(r.code,502);assert.ok(!r.body.accounts);const method=fixture();assert.equal((await method.run({method:'POST',headers:{}})).code,405);assert.equal(method.calls.length,0);assert.equal((await method.run({method:'GET',headers:{}})).code,401);
+ const f=fixture({providerError:true}),r=await f.run();assert.equal(r.code,502);assert.match(r.body.error,/Monime denied access to the configured Space/);assert.ok(!r.body.accounts);
+ const method=fixture();assert.equal((await method.run({method:'POST',headers:{}})).code,405);assert.equal(method.calls.length,0);assert.equal((await method.run({method:'GET',headers:{}})).code,401);
 });
 const customerRows=[{id:'customer-wallet',user_id:uid,currency:'SLE',balance:0,is_frozen:false,monime_account_id:'fac-customer'},{id:'referral-wallet',user_id:uid,currency:'SLE',balance:0,is_frozen:false,monime_account_id:'fac-referral'},{id:'pinned-wallet',user_id:uid,currency:'SLE',balance:0,is_frozen:false,monime_account_id:'fac-pinned'},{id:'main-wallet',user_id:uid,currency:'SLE',balance:0,is_frozen:false,monime_account_id:'fac-main'}];
 const balanceBody=()=>({platform:{referralAccountId:'fac-referral',mainAccountId:'fac-main'},businessAccountIds:['fac-referral','fac-pinned','fac-main'],accounts:[providerAccount('fac-customer',200),providerAccount('fac-referral',10000),providerAccount('fac-pinned',5000),providerAccount('fac-main',9000)]});
