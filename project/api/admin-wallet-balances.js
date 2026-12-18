@@ -2,6 +2,68 @@ import {requireAdmin} from '../server/admin-auth.js';
 import {canAdminAccess} from '../shared/admin-permissions.js';
 import { createClient } from '@supabase/supabase-js';
 
+function responseHeader(response, name) {
+  try {
+    if (typeof response?.headers?.get === 'function') return response.headers.get(name);
+    const headers = response?.headers || {};
+    const key = Object.keys(headers).find(value => value.toLowerCase() === name.toLowerCase());
+    return key ? headers[key] : null;
+  } catch {
+    return null;
+  }
+}
+
+export function monimeHttpFailure(response) {
+  const status = Number(response?.status);
+  const rawRequestId = responseHeader(response, 'Monime-Request-Id');
+  const requestId = typeof rawRequestId === 'string' && /^[A-Za-z0-9._:-]{1,120}$/.test(rawRequestId)
+    ? rawRequestId
+    : null;
+  const rawRetryAfter = responseHeader(response, 'Retry-After');
+  const retryAfterSeconds = typeof rawRetryAfter === 'string' && /^\d{1,6}$/.test(rawRetryAfter.trim())
+    ? Math.max(1, Number(rawRetryAfter.trim()))
+    : null;
+  let error;
+
+  if (status === 401) {
+    error = 'Monime rejected the Admin API token (401). Check that the Production token is active, not expired or revoked, and is a Live token.';
+  } else if (status === 403) {
+    error = 'Monime denied access to the configured Space (403). Check that the token owner has access to this Space and the token has permission to list financial accounts.';
+  } else if (status === 404) {
+    error = 'Monime could not find the financial-account collection in this Space/environment (404). Check the Space ID and that the token is for the matching environment.';
+  } else if (status === 429) {
+    error = retryAfterSeconds
+      ? `Monime rate limit reached (429). Retry live balances after ${retryAfterSeconds} seconds.`
+      : 'Monime rate limit reached (429). Wait briefly, then retry live balances.';
+  } else if (Number.isInteger(status) && status >= 500 && status <= 599) {
+    error = `Monime is temporarily unavailable (HTTP ${status}). Retry live balances shortly.`;
+  } else if (Number.isInteger(status) && status >= 400 && status <= 499) {
+    error = `Monime rejected the financial-account request (HTTP ${status}). Check the API request settings and Monime version.`;
+  } else {
+    error = 'Monime returned an unsuccessful response while listing financial accounts.';
+  }
+
+  if (requestId) error += ` Monime request reference: ${requestId}.`;
+  return {
+    error,
+    ...(Number.isInteger(status) ? { providerStatus: status } : {}),
+    ...(requestId ? { providerRequestId: requestId } : {}),
+    ...(retryAfterSeconds ? { retryAfterSeconds } : {})
+  };
+}
+
+function monimeTransportFailure(error) {
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+    return {
+      status: 504,
+      error: 'The request to Monime timed out before a response arrived. This may be a temporary network or provider delay; retry live balances.'
+    };
+  }
+  return {
+    status: 503,
+    error: 'The Admin server could not reach Monime. Check connectivity between Vercel and api.monime.io, then retry live balances.'
+  };
+}
 
 export function monimeAccountDisplayName(profile, roles, currency) {
   const labels = { rider: 'Rider', driver: 'Driver', merchant: 'Merchant' };
@@ -170,6 +232,27 @@ export function createHandler(
         });
       }
 
+      const monimeMode = String(env.MONIME_ENVIRONMENT || '').toLowerCase();
+      const tokenMode = env.MONIME_API_KEY.startsWith('mon_test_')
+        ? 'test'
+        : env.MONIME_API_KEY.startsWith('mon_') ? 'live' : 'unknown';
+      if (
+        !String(env.MONIME_SPACE_ID).startsWith('spc-') ||
+        String(env.MONIME_SPACE_ID).length > 64
+      ) {
+        return res.status(503).json({
+          error: 'The configured Monime Space ID is invalid. Use the Space ID beginning with spc- from the matching Monime environment.'
+        });
+      }
+      if (
+        (env.VERCEL_ENV === 'production' || monimeMode) &&
+        (!['live', 'test'].includes(monimeMode) || monimeMode !== tokenMode || (env.VERCEL_ENV === 'production' && monimeMode !== 'live'))
+      ) {
+        return res.status(503).json({
+          error: 'Monime environment configuration does not match the API token. Production Admin must use MONIME_ENVIRONMENT=live with a Live token.'
+        });
+      }
+
       const client = clientFactory(url, env.SUPABASE_SERVICE_ROLE_KEY, {
         auth: {
           persistSession: false,
@@ -255,23 +338,34 @@ export function createHandler(
         accountUrl.searchParams.set('limit', '50');
         if (cursor) accountUrl.searchParams.set('after', cursor);
 
-        const response = await fetcher(accountUrl, {
-          headers: {
-            Authorization: `Bearer ${env.MONIME_API_KEY}`,
-            'Monime-Space-Id': env.MONIME_SPACE_ID,
-            'Monime-Version': 'caph.2025-08-23',
-            Accept: 'application/json'
-          },
-          signal: AbortSignal.timeout(20000)
-        });
-
-        if (!response.ok) {
-          return res.status(502).json({
-            error: 'Monime could not return financial accounts. Check the token and Space permissions.'
+        let response;
+        try {
+          response = await fetcher(accountUrl, {
+            headers: {
+              Authorization: `Bearer ${env.MONIME_API_KEY}`,
+              'Monime-Space-Id': env.MONIME_SPACE_ID,
+              'Monime-Version': 'caph.2025-08-23',
+              Accept: 'application/json'
+            },
+            signal: AbortSignal.timeout(20000)
           });
+        } catch (error) {
+          const diagnostic = monimeTransportFailure(error);
+          return res.status(diagnostic.status).json({ error: diagnostic.error });
         }
 
-        const result = await response.json();
+        if (!response.ok) {
+          return res.status(502).json(monimeHttpFailure(response));
+        }
+
+        let result;
+        try {
+          result = await response.json();
+        } catch {
+          return res.status(502).json({
+            error: 'Monime returned an unreadable financial-account response (HTTP 200). No partial balances were returned.'
+          });
+        }
         if (!result || !Array.isArray(result.result)) {
           return res.status(502).json({
             error: 'Monime returned an invalid financial-account page. No partial balances were returned.'
