@@ -19,6 +19,7 @@ test('Recruitment API requires the Careers permission and signs CV downloads for
   assert.match(api,/matmove_career_admin_update_status/);
   assert.match(api,/matmove_career_admin_add_event/);
   assert.match(api,/view === 'export'/);
+  assert.match(api,/if \(search\) query = query\.or/);
   assert.doesNotMatch(api,/getPublicUrl/);
 });
 
@@ -33,4 +34,5 @@ test('Admin Careers workspace provides candidate statuses, contact history, vaca
   assert.match(page,/matmove-careers-applications-/);
   assert.match(page,/Spreadsheet-safe export/);
   assert.ok(page.includes('[=+@-]'));
+  assert.match(page,/if\(search\.trim\(\)\)q\.set\('search',search\.trim\(\)\)/);
 });
