@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('Careers recruitment has a dedicated staff permission and protected route',async()=>{
+  const permissions=await readFile(new URL('../shared/admin-permissions.js',import.meta.url),'utf8');
+  const app=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8');
+  const layout=await readFile(new URL('../src/components/AdminLayout.tsx',import.meta.url),'utf8');
+  assert.match(permissions,/\['careers', 'Careers & Recruitment', '\/careers'\]/);
+  assert.match(app,/<Route path="\/careers" element={<Gate access={access} section="careers">/);
+  assert.match(layout,/name: 'Careers & Recruitment', path: '\/careers', icon:/);
+  assert.match(layout,/paths: \['\/careers'\]/);
+});
+
+test('Recruitment API requires the Careers permission and signs CV downloads for sixty seconds',async()=>{
+  const api=await readFile(new URL('../server/careers-admin.js',import.meta.url),'utf8');
+  assert.match(api,/authorize\(req, \['careers'\]/);
+  assert.match(api,/createSignedUrl\(application\.cv_storage_path, 60/);
+  assert.match(api,/matmove_career_admin_update_status/);
+  assert.match(api,/matmove_career_admin_add_event/);
+  assert.match(api,/view === 'export'/);
+  assert.doesNotMatch(api,/getPublicUrl/);
+});
+
+test('Admin Careers workspace provides candidate statuses, contact history, vacancy editing and Excel-compatible CSV export',async()=>{
+  const page=await readFile(new URL('../src/pages/CareersPage.tsx',import.meta.url),'utf8');
+  assert.match(page,/Interview Scheduled/);
+  assert.match(page,/Shortlisted/);
+  assert.match(page,/Log candidate contact/);
+  assert.match(page,/Internal note/);
+  assert.match(page,/Vacancy management/);
+  assert.match(page,/Excel CSV/);
+  assert.match(page,/matmove-careers-applications-/);
+});
