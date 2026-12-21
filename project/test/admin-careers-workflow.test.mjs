@@ -15,12 +15,13 @@ test('Careers recruitment has a dedicated staff permission and protected route',
 test('Recruitment API is multiplexed through the existing staff function and signs CV downloads for sixty seconds',async()=>{
   const api=await readFile(new URL('../server/careers-admin.js',import.meta.url),'utf8');
   const dispatcher=await readFile(new URL('../api/admin-staff.js',import.meta.url),'utf8');
-  const vercel=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
   const apiFiles=(await readdir(new URL('../api/',import.meta.url))).filter(name=>['.js','.ts','.mjs','.cjs'].some(extension=>name.endsWith(extension)));
+  const page=await readFile(new URL('../src/pages/CareersPage.tsx',import.meta.url),'utf8');
   assert.equal(apiFiles.length,12);
   assert.match(dispatcher,/createAdminCareersHandler/);
   assert.match(dispatcher,/searchParams\.get\('careers'\)/);
-  assert.ok(vercel.rewrites.some(route=>route.source==='/api/admin-careers'&&route.destination==='/api/admin-staff?careers=1'));
+  assert.match(page,/\/api\/admin-staff\?careers=1/);
+  assert.doesNotMatch(page,/\/api\/admin-careers/);
   assert.ok(!apiFiles.includes('admin-careers.js'));
   assert.match(api,/authorize\(req, \['careers'\]/);
   assert.match(api,/createSignedUrl\(application\.cv_storage_path, 60/);
