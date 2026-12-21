@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 test('Careers recruitment has a dedicated staff permission and protected route',async()=>{
   const permissions=await readFile(new URL('../shared/admin-permissions.js',import.meta.url),'utf8');
@@ -12,8 +12,16 @@ test('Careers recruitment has a dedicated staff permission and protected route',
   assert.match(layout,/paths: \['\/careers'\]/);
 });
 
-test('Recruitment API requires the Careers permission and signs CV downloads for sixty seconds',async()=>{
+test('Recruitment API is multiplexed through the existing staff function and signs CV downloads for sixty seconds',async()=>{
   const api=await readFile(new URL('../server/careers-admin.js',import.meta.url),'utf8');
+  const dispatcher=await readFile(new URL('../api/admin-staff.js',import.meta.url),'utf8');
+  const vercel=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
+  const apiFiles=(await readdir(new URL('../api/',import.meta.url))).filter(name=>/\\.(js|ts|mjs|cjs)$/.test(name));
+  assert.equal(apiFiles.length,12);
+  assert.match(dispatcher,/createAdminCareersHandler/);
+  assert.match(dispatcher,/searchParams\.get\('careers'\)/);
+  assert.ok(vercel.rewrites.some(route=>route.source==='/api/admin-careers'&&route.destination==='/api/admin-staff?careers=1'));
+  assert.ok(!apiFiles.includes('admin-careers.js'));
   assert.match(api,/authorize\(req, \['careers'\]/);
   assert.match(api,/createSignedUrl\(application\.cv_storage_path, 60/);
   assert.match(api,/matmove_career_admin_update_status/);
