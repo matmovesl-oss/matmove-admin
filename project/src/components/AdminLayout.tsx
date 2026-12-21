@@ -25,6 +25,7 @@ import {
   ShieldAlert,
   Trophy,
   BarChart3,
+  BriefcaseBusiness,
   ClipboardCheck,
   ShoppingBag,
   Percent,
@@ -67,6 +68,7 @@ const navItems = [
   { key: 'payouts', name: 'Payouts & Withdrawals', path: '/payouts', icon: CreditCard },
   { key: 'customers', name: 'Customer Governance', path: '/customers', icon: Users },
   { key: 'staff', name: 'Staff Governance', path: '/staff', icon: Settings },
+  { key: 'careers', name: 'Careers & Recruitment', path: '/careers', icon: BriefcaseBusiness },
   { key: 'staff', name: 'Android App Releases', path: '/app-releases', icon: ShieldCheck },
   { key: 'owner-controls', name: 'Owner Controls', path: '/feature-management', icon: ShieldCheck },
   { key: 'security', name: 'Security & Devices', path: '/security', icon: ShieldCheck },
@@ -106,6 +108,12 @@ const navSections = [
     name: 'Administration & App Releases',
     icon: ShieldCheck,
     paths: ['/staff', '/app-releases', '/security'],
+  },
+  {
+    key: 'people-recruitment',
+    name: 'People & Recruitment',
+    icon: BriefcaseBusiness,
+    paths: ['/careers'],
   },
   {
     key: 'owner-controls',
