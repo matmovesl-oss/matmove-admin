@@ -13,7 +13,13 @@ const STATUS_LABEL:Record<string,string>=Object.fromEntries(STATUSES);
 const STATUS_STYLE:Record<string,string>={new:'bg-sky-50 text-sky-800',under_review:'bg-amber-50 text-amber-800',shortlisted:'bg-emerald-50 text-emerald-800',interview_scheduled:'bg-violet-50 text-violet-800',interviewed:'bg-blue-50 text-blue-800',selected:'bg-green-100 text-green-800',rejected:'bg-rose-50 text-rose-800',withdrawn:'bg-slate-100 text-slate-600'};
 const showDate=(v?:string|null)=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});};
 const inputDate=(v?:string|null)=>{if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
-const csvCell=(v:unknown)=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+const csvCell=(v:unknown)=>{
+ const raw=String(v==null?'':v);
+ // Spreadsheet-safe export: neutralise cells that Excel/LibreOffice could
+ // otherwise interpret as formulas after leading whitespace/control chars.
+ const safe=/^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(raw)?"'"+raw:raw;
+ return '"'+safe.replace(/"/g,'""')+'"';
+};
 const errText=(e:unknown)=>e instanceof Error&&e.message?e.message:'The recruitment request could not be completed.';
 
 function exportCsv(rows:Record<string,unknown>[]){
