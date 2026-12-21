@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/admin-careers",
+      "destination": "/api/admin-staff?careers=1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
