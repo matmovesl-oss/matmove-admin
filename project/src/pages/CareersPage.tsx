@@ -100,7 +100,7 @@ export default function CareersPage(){
  async function exportApplications(){
   if(exportBusy)return;setExportBusy(true);setError('');
   try{
-   const q=new URLSearchParams({view:'export'});if(statusFilter)q.set('status',statusFilter);if(vacancyFilter)q.set('vacancyId',vacancyFilter);
+   const q=new URLSearchParams({view:'export'});if(statusFilter)q.set('status',statusFilter);if(vacancyFilter)q.set('vacancyId',vacancyFilter);if(search.trim())q.set('search',search.trim());
    const r=await adminFetch('/api/admin-careers?'+q.toString());const b=await r.json().catch(()=>({}));
    if(!r.ok||!Array.isArray(b.applications))throw new Error(b.error||'Application export failed.');
    exportCsv(b.applications);setNotice('Exported '+b.applications.length.toLocaleString()+' application(s) to an Excel-compatible CSV file.');
