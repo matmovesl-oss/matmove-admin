@@ -56,23 +56,23 @@ export default function CareersPage(){
  const pageSize=25;
 
  const loadVacancies=useCallback(async()=>{
-  const r=await adminFetch('/api/admin-careers?view=vacancies');const b=await r.json().catch(()=>({}));
+  const r=await adminFetch('/api/admin-staff?careers=1?view=vacancies');const b=await r.json().catch(()=>({}));
   if(!r.ok||!Array.isArray(b.vacancies))throw new Error(b.error||'Vacancies could not be loaded.');
   setVacancies(b.vacancies);
  },[]);
  const loadApplications=useCallback(async()=>{
   setLoading(true);setError('');
   try{
-   const q=new URLSearchParams({view:'applications',page:String(page),pageSize:String(pageSize)});
+   const q=new URLSearchParams({careers:'1',view:'applications',page:String(page),pageSize:String(pageSize)});
    if(statusFilter)q.set('status',statusFilter);if(vacancyFilter)q.set('vacancyId',vacancyFilter);if(search.trim())q.set('search',search.trim());
-   const r=await adminFetch('/api/admin-careers?'+q.toString());const b=await r.json().catch(()=>({}));
+   const r=await adminFetch('/api/admin-staff?careers=1?'+q.toString());const b=await r.json().catch(()=>({}));
    if(!r.ok||!Array.isArray(b.applications))throw new Error(b.error||'Candidate applications could not be loaded.');
    setApplications(b.applications);setTotal(Number(b.total)||0);
   }catch(e){setError(errText(e));}finally{setLoading(false);}
  },[page,statusFilter,vacancyFilter,search]);
  const loadDetail=useCallback(async(id:string)=>{
   if(!id){setDetail(null);setEvents([]);return;}
-  const r=await adminFetch('/api/admin-careers?view=application&id='+encodeURIComponent(id));const b=await r.json().catch(()=>({}));
+  const r=await adminFetch('/api/admin-staff?careers=1?view=application&id='+encodeURIComponent(id));const b=await r.json().catch(()=>({}));
   if(!r.ok||!b.application)throw new Error(b.error||'Candidate details could not be loaded.');
   setDetail(b.application);setEvents(Array.isArray(b.events)?b.events:[]);setStatusChoice(b.application.status||'new');
  },[]);
@@ -90,7 +90,7 @@ export default function CareersPage(){
  async function mutate(action:string,payload:Record<string,unknown>){
   if(busy)return;setBusy(true);setError('');setNotice('');
   try{
-   const r=await adminFetch('/api/admin-careers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...payload})});const b=await r.json().catch(()=>({}));
+   const r=await adminFetch('/api/admin-staff?careers=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...payload})});const b=await r.json().catch(()=>({}));
    if(!r.ok||b.success!==true)throw new Error(b.error||'Recruitment change could not be confirmed.');
    setNotice('Recruitment record updated.');
    if(action==='save_vacancy'){setEditorOpen(false);setDraft(BLANK);await loadVacancies();}
@@ -100,8 +100,8 @@ export default function CareersPage(){
  async function exportApplications(){
   if(exportBusy)return;setExportBusy(true);setError('');
   try{
-   const q=new URLSearchParams({view:'export'});if(statusFilter)q.set('status',statusFilter);if(vacancyFilter)q.set('vacancyId',vacancyFilter);if(search.trim())q.set('search',search.trim());
-   const r=await adminFetch('/api/admin-careers?'+q.toString());const b=await r.json().catch(()=>({}));
+   const q=new URLSearchParams({careers:'1',view:'export'});if(statusFilter)q.set('status',statusFilter);if(vacancyFilter)q.set('vacancyId',vacancyFilter);if(search.trim())q.set('search',search.trim());
+   const r=await adminFetch('/api/admin-staff?careers=1?'+q.toString());const b=await r.json().catch(()=>({}));
    if(!r.ok||!Array.isArray(b.applications))throw new Error(b.error||'Application export failed.');
    exportCsv(b.applications);setNotice('Exported '+b.applications.length.toLocaleString()+' application(s) to an Excel-compatible CSV file.');
   }catch(e){setError(errText(e));}finally{setExportBusy(false);}
@@ -112,7 +112,7 @@ export default function CareersPage(){
   if(!popup){setError('Your browser blocked the CV tab. Allow pop-ups for MatMove Admin and retry.');return;}
   popup.opener=null;
   try{
-   const r=await adminFetch('/api/admin-careers?view=cv&id='+encodeURIComponent(detail.id));const b=await r.json().catch(()=>({}));
+   const r=await adminFetch('/api/admin-staff?careers=1?view=cv&id='+encodeURIComponent(detail.id));const b=await r.json().catch(()=>({}));
    if(!r.ok||!b.url)throw new Error(b.error||'Secure CV link could not be created.');
    popup.location.replace(b.url);
   }catch(e){popup.close();setError(errText(e));}
