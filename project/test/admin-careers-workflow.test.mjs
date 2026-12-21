@@ -31,4 +31,6 @@ test('Admin Careers workspace provides candidate statuses, contact history, vaca
   assert.match(page,/Vacancy management/);
   assert.match(page,/Excel CSV/);
   assert.match(page,/matmove-careers-applications-/);
+  assert.match(page,/Spreadsheet-safe export/);
+  assert.match(page,/\\[=\\+\\\\-@\\]/);
 });
