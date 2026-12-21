@@ -141,11 +141,13 @@ export function createAdminCareersHandler({ authorize = requireAdmin, env = proc
         if (view === 'export') {
           const status = text(req.query?.status, 40);
           const vacancyId = text(req.query?.vacancyId, 80);
+          const search = text(req.query?.search, 100).replace(/[^a-zA-Z0-9@.+ -]/g, ' ').replace(/\\s+/g, ' ').trim();
           let query = client.from('matmove_career_applications')
             .select('reference_code,full_name,email,phone,country,city,years_experience,current_position,education,motivation,linkedin_url,portfolio_url,status,submitted_at,updated_at,vacancy_id,cv_file_name')
             .order('submitted_at', { ascending: false }).limit(10000);
           if (status && STATUSES.has(status)) query = query.eq('status', status);
           if (vacancyId && /^[0-9a-f-]{36}$/i.test(vacancyId)) query = query.eq('vacancy_id', vacancyId);
+          if (search) query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%,reference_code.ilike.%${search}%`);
           const { data, error } = await query;
           if (error) throw failure(503, 'Application export could not be prepared.');
           const ids = [...new Set((data || []).map(row => row.vacancy_id))];
