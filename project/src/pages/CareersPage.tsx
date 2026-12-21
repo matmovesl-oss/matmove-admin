@@ -17,7 +17,7 @@ const csvCell=(v:unknown)=>{
  const raw=String(v==null?'':v);
  // Spreadsheet-safe export: neutralise cells that Excel/LibreOffice could
  // otherwise interpret as formulas after leading whitespace/control chars.
- const safe=/^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(raw)?"'"+raw:raw;
+  const safe=/^[\s\x00-\x1f]*[=+@-]/.test(raw)?"'"+raw:raw;
  return '"'+safe.replace(/"/g,'""')+'"';
 };
 const errText=(e:unknown)=>e instanceof Error&&e.message?e.message:'The recruitment request could not be completed.';
