@@ -92,7 +92,7 @@ export function createAdminCareersHandler({ authorize = requireAdmin, env = proc
           const vacancyId = text(req.query?.vacancyId, 80);
           const search = text(req.query?.search, 100).replace(/[%_(),]/g, ' ').replace(/\s+/g, ' ').trim();
           let query = client.from('matmove_career_applications')
-            .select('id,reference_code,vacancy_id,full_name,email,phone,country,city,years_experience,current_role,education,status,submitted_at,updated_at,cv_file_name,cv_size_bytes', { count: 'exact' })
+            .select('id,reference_code,vacancy_id,full_name,email,phone,country,city,years_experience,current_position,education,status,submitted_at,updated_at,cv_file_name,cv_size_bytes', { count: 'exact' })
             .order('submitted_at', { ascending: false });
           if (status && STATUSES.has(status)) query = query.eq('status', status);
           if (vacancyId && /^[0-9a-f-]{36}$/i.test(vacancyId)) query = query.eq('vacancy_id', vacancyId);
@@ -142,7 +142,7 @@ export function createAdminCareersHandler({ authorize = requireAdmin, env = proc
           const status = text(req.query?.status, 40);
           const vacancyId = text(req.query?.vacancyId, 80);
           let query = client.from('matmove_career_applications')
-            .select('reference_code,full_name,email,phone,country,city,years_experience,current_role,education,motivation,linkedin_url,portfolio_url,status,submitted_at,updated_at,vacancy_id,cv_file_name')
+            .select('reference_code,full_name,email,phone,country,city,years_experience,current_position,education,motivation,linkedin_url,portfolio_url,status,submitted_at,updated_at,vacancy_id,cv_file_name')
             .order('submitted_at', { ascending: false }).limit(10000);
           if (status && STATUSES.has(status)) query = query.eq('status', status);
           if (vacancyId && /^[0-9a-f-]{36}$/i.test(vacancyId)) query = query.eq('vacancy_id', vacancyId);
