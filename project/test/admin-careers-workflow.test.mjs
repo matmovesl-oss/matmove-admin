@@ -48,3 +48,21 @@ test('Admin Careers workspace provides candidate statuses, contact history, vaca
   assert.ok(page.includes('[=+@-]'));
   assert.match(page,/if\(search\.trim\(\)\)q\.set\('search',search\.trim\(\)\)/);
 });
+
+
+test('Careers workspace and Admin shell remain usable on narrow phones, tablets and desktop viewports',async()=>{
+  const page=await readFile(new URL('../src/pages/CareersPage.tsx',import.meta.url),'utf8');
+  const layout=await readFile(new URL('../src/components/AdminLayout.tsx',import.meta.url),'utf8');
+  const css=await readFile(new URL('../src/index.css',import.meta.url),'utf8');
+  assert.match(page,/min-w-0/);
+  assert.match(page,/overflow-x-auto/);
+  assert.match(page,/lg:grid-cols-\[minmax\(0,1fr\)_190px_210px\]/);
+  assert.match(page,/xl:grid-cols-3/);
+  assert.match(page,/md:grid-cols-2/);
+  assert.match(layout,/mm-admin-shell flex h-screen min-w-0 w-full overflow-hidden/);
+  assert.match(layout,/mm-admin-main min-w-0 flex-1 overflow-auto overscroll-y-contain/);
+  assert.match(layout,/truncate text-xl font-bold/);
+  assert.match(css,/@supports \(height: 100dvh\)/);
+  assert.match(css,/env\(safe-area-inset-bottom\)/);
+  assert.match(css,/min-height: 44px/);
+});
