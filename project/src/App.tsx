@@ -27,6 +27,7 @@ const LoadingBonanzaPage = lazy(() => import('./pages/LoadingBonanzaPage'));
 const PayoutsPage = lazy(() => import('./pages/PayoutsPage').then(m => ({default: m.PayoutsPage})));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 const StaffGovernancePage = lazy(() => import('./pages/StaffGovernancePage').then(m => ({default: m.StaffGovernancePage})));
+const CareersPage = lazy(() => import('./pages/CareersPage'));
 const LogsPage = lazy(() => import('./pages/LogsPage').then(m => ({default: m.LogsPage})));
 const AuditPage = lazy(() => import('./pages/AuditPage'));
 const DispatchRadarPage = lazy(() => import('./pages/DispatchRadarPage'));
@@ -131,6 +132,7 @@ function Console({session,recovery,onRecoveryDone}:{session:any;recovery:boolean
  <Route path="/payouts" element={<Gate access={access} section="payouts"><PayoutsPage/></Gate>}/>
  <Route path="/customers" element={<Gate access={access} section="customers"><UsersPage/></Gate>}/>
  <Route path="/staff" element={<Gate access={access} section="staff"><StaffGovernancePage/></Gate>}/>
+ <Route path="/careers" element={<Gate access={access} section="careers"><CareersPage/></Gate>}/>
  <Route path="/security" element={<AdminSecurityPage/>}/>
  <Route path="/fleet" element={access.is_owner?<FleetManagementPage/>:<Denied message="Fleet organisation administration is reserved for the Main Owner."/>}/>
  <Route path="/fleet-preview" element={access.is_owner?<FleetDesignPreviewPage/>:<Denied message="Fleet design previews are reserved for the Main Owner."/>}/>
