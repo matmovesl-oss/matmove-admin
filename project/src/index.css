@@ -664,3 +664,49 @@ body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
 }
 @media(prefers-reduced-motion:reduce) { .mm-emergency-ops-list>button { transition:none; } }
 
+/* Recruitment workspace and Admin shell viewport resilience across mobile browsers. */
+.mm-admin-shell {
+  width: 100%;
+  min-width: 0;
+}
+.mm-admin-main,
+.mm-admin-page-enter {
+  min-width: 0;
+  max-width: 100%;
+}
+@supports (height: 100dvh) {
+  .mm-admin-shell { height: 100dvh; }
+}
+@supports (height: 100svh) {
+  .mm-admin-shell { min-height: 100svh; }
+}
+@media (max-width: 1023px) {
+  .mm-admin-header {
+    padding-top: max(.75rem, env(safe-area-inset-top));
+  }
+  .mm-admin-main {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  .mm-admin-sidebar > div:last-child {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 640px) {
+  .mm-admin-page-enter {
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .mm-admin-page-enter :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .mm-admin-page-enter button {
+    min-height: 44px;
+  }
+  .mm-admin-main .overflow-x-auto {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+}
