@@ -58,7 +58,7 @@ test('Careers workspace and Admin shell remain usable on narrow phones, tablets 
   assert.match(page,/overflow-x-auto/);
   assert.match(page,/lg:grid-cols-\[minmax\(0,1fr\)_190px_210px\]/);
   assert.match(page,/xl:grid-cols-3/);
-  assert.match(page,/md:grid-cols-2/);
+  assert.match(page,/sm:grid-cols-2/);
   assert.match(page,/xl:grid-cols-\[\.9fr_1\.1fr\]/);
   assert.match(page,/xl:grid-cols-2/);
   assert.match(page,/lg:grid-cols-2/);
