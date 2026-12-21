@@ -21,6 +21,9 @@ test('Recruitment API is multiplexed through the existing staff function and sig
   assert.match(dispatcher,/createAdminCareersHandler/);
   assert.match(dispatcher,/searchParams\.get\('careers'\)/);
   assert.match(page,/\/api\/admin-staff\?careers=1/);
+  assert.match(page,/new URLSearchParams\(\{careers:'1',view:'applications'/);
+  assert.match(page,/adminFetch\('\/api\/admin-staff\?'\+q\.toString\(\)\)/);
+  assert.doesNotMatch(page,/careers=1\?\+/);
   assert.doesNotMatch(page,/\/api\/admin-careers/);
   assert.ok(!apiFiles.includes('admin-careers.js'));
   assert.match(api,/authorize\(req, \['careers'\]/);
