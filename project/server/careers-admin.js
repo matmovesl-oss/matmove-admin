@@ -75,10 +75,7 @@ export function createAdminCareersHandler({ authorize = requireAdmin, env = proc
     if (!['GET','POST'].includes(req.method)) return res.status(405).json({ error: 'Method not allowed.' });
     try {
       const view = req.query?.view || new URL(req.url || '/api/admin-careers', 'https://admin.invalid').searchParams.get('view') || 'applications';
-      const { client, user } = await authorize(req, ['careers'], {
-        env,
-        maxTotpAgeSeconds: req.method === 'POST' || view === 'cv' ? 300 : undefined,
-      });
+      const { client, user } = await authorize(req, ['careers'], { env });
 
       if (req.method === 'GET') {
         if (view === 'vacancies') {
