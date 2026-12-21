@@ -7,6 +7,7 @@ import {createLoadingBonanzaAdminHandler} from '../server/admin-loading-bonanza.
 import {createReportHandler} from '../server/admin-reports.js';
 import {createFleetAdminHandler} from '../server/admin-fleet.js';
 import {createAdminFeatureManagementHandler} from '../server/admin-feature-management.js';
+import {createAdminCareersHandler} from '../server/careers-admin.js';
 import {requireAdmin, failure} from '../server/admin-auth.js';
 import {validPermissions, SECTION_GROUPS, PERMISSION_KEYS} from '../shared/admin-permissions.js';
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -26,11 +27,14 @@ export function createHandler({authorize=requireAdmin,env=process.env}={}){
  const loadingBonanza=createLoadingBonanzaAdminHandler({authorize,env});
  const fleet=createFleetAdminHandler({authorize,env});
  const featureManagement=createAdminFeatureManagementHandler({authorize,env});
+ const careers=createAdminCareersHandler({authorize,env});
  return async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({error:'Method not allowed.'});
  try{
   const view=req.query?.view??new URL(req.url||'/api/admin-staff','https://admin.invalid').searchParams.get('view');
+  const searchParams=new URL(req.url||'/api/admin-staff','https://admin.invalid').searchParams;
+  if(req.query?.careers==='1'||searchParams.get('careers')==='1')return careers(req,res);
   if(view==='feature-management')return featureManagement(req,res);
   if(view==='fleet')return fleet(req,res);
   if(typeof view==='string'&&view.startsWith('concierge-'))return concierge(req,res);
