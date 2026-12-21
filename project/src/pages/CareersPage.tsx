@@ -102,11 +102,14 @@ export default function CareersPage(){
  }
  async function openCv(){
   if(!detail)return;setError('');
+  const popup=window.open('about:blank','_blank');
+  if(!popup){setError('Your browser blocked the CV tab. Allow pop-ups for MatMove Admin and retry.');return;}
+  popup.opener=null;
   try{
    const r=await adminFetch('/api/admin-careers?view=cv&id='+encodeURIComponent(detail.id));const b=await r.json().catch(()=>({}));
    if(!r.ok||!b.url)throw new Error(b.error||'Secure CV link could not be created.');
-   const opened=window.open(b.url,'_blank','noopener,noreferrer');if(!opened)throw new Error('Your browser blocked the CV tab. Allow pop-ups for MatMove Admin and retry.');
-  }catch(e){setError(errText(e));}
+   popup.location.replace(b.url);
+  }catch(e){popup.close();setError(errText(e));}
  }
  function openEditor(item?:Vacancy){
   if(!item){setDraft(BLANK);setEditorOpen(true);return;}
