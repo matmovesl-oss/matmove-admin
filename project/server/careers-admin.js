@@ -32,15 +32,20 @@ function vacancyPayload(body) {
   const qualifications = arrayOfText(body.qualifications);
   const preferredQualifications = arrayOfText(body.preferredQualifications);
   const status = ['draft','open','closed'].includes(body.status) ? body.status : 'draft';
-  const closingAt = body.closingAt ? new Date(body.closingAt).toISOString() : null;
+  let closingAt = null;
+  if (body.closingAt) {
+    const closingTime = Date.parse(body.closingAt);
+    if (!Number.isFinite(closingTime)) throw failure(400, 'Enter a valid closing date.');
+    if (status === 'open' && closingTime <= Date.now()) {
+      throw failure(400, 'Set a future closing date or clear the closing date before reopening this vacancy.');
+    }
+    closingAt = new Date(closingTime).toISOString();
+  }
   if (title.length < 2 || summary.length < 10 || description.length < 20) {
     throw failure(400, 'Enter a title, a summary and a role description before saving.');
   }
   if (!responsibilities.length || !qualifications.length) {
     throw failure(400, 'Add at least one responsibility and one qualification.');
-  }
-  if (body.closingAt && (!Number.isFinite(Date.parse(body.closingAt)) || !closingAt)) {
-    throw failure(400, 'Enter a valid closing date.');
   }
   return {
     title,
