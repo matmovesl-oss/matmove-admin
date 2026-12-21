@@ -67,5 +67,6 @@ test('Careers workspace and Admin shell remain usable on narrow phones, tablets 
   assert.match(layout,/truncate text-xl font-bold/);
   assert.match(css,/@supports \(height: 100dvh\)/);
   assert.match(css,/env\(safe-area-inset-bottom\)/);
+  assert.match(css,/@media \(max-width: 1023px\)/);
   assert.match(css,/min-height: 44px/);
 });
