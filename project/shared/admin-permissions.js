@@ -61,6 +61,7 @@ export const SECTION_GROUPS = [
     label: 'Governance',
     items: [
       ['staff', 'Staff directory', '/staff'],
+      ['careers', 'Careers & Recruitment', '/careers'],
       ['logs', 'System & Audit Logs', '/logs'],
     ],
   },
