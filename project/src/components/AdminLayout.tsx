@@ -309,7 +309,7 @@ export default function AdminLayout({
   const closeSidebar = () => setSidebarOpen(false);
 
   return (
-    <div className="mm-admin-shell flex h-screen overflow-hidden bg-[#f5f9f8] font-sans">
+    <div className="mm-admin-shell flex h-screen min-w-0 w-full overflow-hidden bg-[#f5f9f8] font-sans">
       {sidebarOpen && (
         <button
           type="button"
@@ -591,8 +591,8 @@ export default function AdminLayout({
 
       {/* MAIN CONTENT */}
       <div className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-300 ${sidebarCollapsed ? "lg:pl-0" : "lg:pl-[260px]"}`}>
-        <header className="mm-admin-header z-10 flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
-          <div className="flex items-center gap-4">
+        <header className="mm-admin-header z-10 flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-6 py-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
             <button
               type="button"
               onClick={() => { if (window.matchMedia('(min-width: 1024px)').matches) setSidebarCollapsed(value => !value); else setSidebarOpen(true); }}
@@ -604,12 +604,12 @@ export default function AdminLayout({
               <Menu size={24} />
             </button>
 
-            <div>
-              <h1 className="text-xl font-bold text-slate-900">{title}</h1>
-              {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-xl font-bold text-slate-900" title={title}>{title}</h1>
+              {subtitle && <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{subtitle}</p>}
             </div>
           </div>
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
             <span role="status" className={`hidden rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${networkOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{networkOnline ? 'Online' : 'Offline · showing last view'}</span>
             <div className="relative">
               <button type="button" onClick={() => setLivePanelOpen(open => !open)} aria-label="Live activity notifications" aria-expanded={livePanelOpen} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:text-emerald-700">
@@ -650,8 +650,8 @@ export default function AdminLayout({
           </div>
         )}
 
-        <main className="mm-admin-main flex-1 overflow-auto p-4 sm:p-6">
-          <div className="mm-admin-page-enter" key={`${location.pathname}${location.search}`}>{children}</div>
+        <main className="mm-admin-main min-w-0 flex-1 overflow-auto overscroll-y-contain p-4 sm:p-6">
+          <div className="mm-admin-page-enter min-w-0" key={`${location.pathname}${location.search}`}>{children}</div>
         </main>
       </div>
     </div>
