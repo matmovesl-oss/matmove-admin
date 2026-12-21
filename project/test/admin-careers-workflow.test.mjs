@@ -16,7 +16,7 @@ test('Recruitment API is multiplexed through the existing staff function and sig
   const api=await readFile(new URL('../server/careers-admin.js',import.meta.url),'utf8');
   const dispatcher=await readFile(new URL('../api/admin-staff.js',import.meta.url),'utf8');
   const vercel=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
-  const apiFiles=(await readdir(new URL('../api/',import.meta.url))).filter(name=>/\\.(js|ts|mjs|cjs)$/.test(name));
+  const apiFiles=(await readdir(new URL('../api/',import.meta.url))).filter(name=>['.js','.ts','.mjs','.cjs'].some(extension=>name.endsWith(extension)));
   assert.equal(apiFiles.length,12);
   assert.match(dispatcher,/createAdminCareersHandler/);
   assert.match(dispatcher,/searchParams\.get\('careers'\)/);
