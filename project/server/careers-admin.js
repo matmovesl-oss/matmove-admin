@@ -132,8 +132,10 @@ export function createAdminCareersHandler({ authorize = requireAdmin, env = proc
           const { data: application, error } = await client.from('matmove_career_applications')
             .select('cv_storage_path,cv_file_name').eq('id', id).maybeSingle();
           if (error || !application) throw failure(404, 'Candidate CV not found.');
-          const { data, error: signedError } = await client.storage
-            .from('matmove-career-documents').createSignedUrl(application.cv_storage_path, 60, { download: application.cv_file_name });
+          const storage = client.storage.from('matmove-career-documents');
+          const { data, error: signedError } = req.query?.download === '1'
+            ? await storage.createSignedUrl(application.cv_storage_path, 60, { download: application.cv_file_name })
+            : await storage.createSignedUrl(application.cv_storage_path, 60);
           if (signedError || !data?.signedUrl) throw failure(503, 'A secure CV download link could not be generated.');
           return res.status(200).json({ url: data.signedUrl, fileName: application.cv_file_name, expiresIn: 60 });
         }
