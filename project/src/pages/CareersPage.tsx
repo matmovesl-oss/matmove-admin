@@ -108,14 +108,26 @@ export default function CareersPage(){
  }
  async function openCv(){
   if(!detail)return;setError('');
+  if(!/\.pdf$/i.test(detail.cv_file_name)){
+   setNotice('This CV is a Word document. Download it to review in Microsoft Word or a compatible app.');
+   return;
+  }
   const popup=window.open('about:blank','_blank');
   if(!popup){setError('Your browser blocked the CV tab. Allow pop-ups for MatMove Admin and retry.');return;}
   popup.opener=null;
   try{
    const r=await adminFetch('/api/admin-staff?careers=1&view=cv&id='+encodeURIComponent(detail.id));const b=await r.json().catch(()=>({}));
-   if(!r.ok||!b.url)throw new Error(b.error||'Secure CV link could not be created.');
+   if(!r.ok||!b.url)throw new Error(b.error||'Secure CV preview could not be created.');
    popup.location.replace(b.url);
   }catch(e){popup.close();setError(errText(e));}
+ }
+ async function downloadCv(){
+  if(!detail)return;setError('');
+  try{
+   const r=await adminFetch('/api/admin-staff?careers=1&view=cv&id='+encodeURIComponent(detail.id)+'&download=1');const b=await r.json().catch(()=>({}));
+   if(!r.ok||!b.url)throw new Error(b.error||'Secure CV download could not be created.');
+   window.location.assign(b.url);
+  }catch(e){setError(errText(e));}
  }
  function openEditor(item?:Vacancy){
   if(!item){setDraft(BLANK);setEditorOpen(true);return;}
@@ -174,7 +186,7 @@ export default function CareersPage(){
         <p className="flex min-w-0 items-center gap-2 break-words"><MapPin size={15} className="shrink-0 text-sky-700"/>{detail.city}, {detail.country}</p>
         <p className="flex items-center gap-2"><UserRound size={15} className="shrink-0 text-emerald-700"/>{detail.years_experience} year(s) experience</p>
        </div>
-       <div className="rounded-xl border border-sky-100 bg-sky-50/60 p-4"><p className="text-xs font-black uppercase tracking-wide text-sky-900">Application documents</p><p className="mt-2 break-all text-sm font-semibold text-[#35546a]">{detail.cv_file_name}</p><p className="mt-1 text-xs text-slate-500">{(detail.cv_size_bytes/1024/1024).toFixed(2)} MB · Private storage</p><button type="button" onClick={()=>void openCv()} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-sky-700 px-3 text-xs font-bold text-white"><FileText size={15}/> Securely open CV <ExternalLink size={13}/></button></div>
+       <div className="rounded-xl border border-sky-100 bg-sky-50/60 p-4"><p className="text-xs font-black uppercase tracking-wide text-sky-900">Application documents</p><p className="mt-2 break-all text-sm font-semibold text-[#35546a]">{detail.cv_file_name}</p><p className="mt-1 text-xs text-slate-500">{(detail.cv_size_bytes/1024/1024).toFixed(2)} MB · Private storage</p><div className="mt-3 flex flex-wrap gap-2">{detail.cv_file_name.toLowerCase().endsWith('.pdf')?<button type="button" onClick={()=>void openCv()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-sky-700 px-3 text-xs font-bold text-white"><FileText size={15}/> Preview CV <ExternalLink size={13}/></button>:<p className="w-full text-xs leading-5 text-slate-600">Word documents cannot be previewed directly in most browsers. Download the file to review it.</p>}<button type="button" onClick={()=>void downloadCv()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-sky-200 bg-white px-3 text-xs font-bold text-sky-800"><Download size={15}/> Download CV</button></div></div>
        <div className="rounded-xl border border-slate-100 p-4"><p className="text-xs font-black uppercase tracking-wide text-slate-600">Education / professional training</p><p className="mt-2 text-sm leading-6 text-slate-700">{detail.education}</p>{detail.current_position&&<><p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-600">Current role</p><p className="mt-2 text-sm text-slate-700">{detail.current_position}</p></>}{detail.linkedin_url&&<p className="mt-3 text-sm"><a target="_blank" rel="noreferrer" href={detail.linkedin_url} className="font-semibold text-sky-800 hover:underline">LinkedIn profile</a></p>}{detail.portfolio_url&&<p className="mt-2 text-sm"><a target="_blank" rel="noreferrer" href={detail.portfolio_url} className="font-semibold text-sky-800 hover:underline">Portfolio / website</a></p>}</div>
       </div>
       <div className="space-y-4">
