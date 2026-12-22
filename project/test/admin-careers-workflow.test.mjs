@@ -29,11 +29,11 @@ test('Recruitment API is multiplexed through the existing staff function and kee
   assert.ok(!apiFiles.includes('admin-careers.js'));
   assert.match(api,/authorize\(req, \['careers'\]/);
   assert.match(api,/createSignedUrl\(application\.cv_storage_path, 60/);
-  assert.match(api,/req\\.query\\?\\.download === '1'/);
+  assert.match(api,/req\.query\?\.download === '1'/);
   assert.match(page,/Preview CV/);
   assert.match(page,/Download CV/);
   assert.match(page,/&download=1/);
-  assert.match(page,/window\\.location\\.assign\\(b\\.url\\)/);
+  assert.match(page,/window\.location\.assign\(b\.url\)/);
   assert.match(api,/matmove_career_admin_update_status/);
   assert.match(api,/matmove_career_admin_add_event/);
   assert.match(api,/view === 'export'/);
