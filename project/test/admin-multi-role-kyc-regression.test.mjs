@@ -27,6 +27,11 @@ test('KYC review uses application-owned details and the submission review versio
   assert.match(kycPage, /const applicationDetails = selected\?\.details \?\? \{\}/);
   assert.match(kycPage, /applicationDetails\.vehicleType/);
   assert.match(kycPage, /applicationDetails\.businessName/);
+  assert.match(kycPage, /applicationDetails\.businessCategory/);
+  assert.match(kycPage, /applicationDetails\.businessSubcategory/);
+  assert.match(kycPage, /Business format/);
+  assert.match(kycPage, /label:'Business category'/);
+  assert.match(kycPage, /label:'Business subcategory'/);
   assert.match(kycPage, /p_expected_version:\s*selected\.review_version\s*\?\?\s*0/);
 });
 

@@ -277,6 +277,9 @@ export function KycPage() {
           {label:'Email',value:(row:KycSubmission)=>row.profile?.email},
           {label:'Phone',value:(row:KycSubmission)=>row.profile?.phone||row.profile?.phone_number},
           {label:'Account type',value:(row:KycSubmission)=>row.target_role},
+          {label:'Business format',value:(row:KycSubmission)=>row.target_role==='merchant'?String(row.details?.businessType||''):''},
+          {label:'Business category',value:(row:KycSubmission)=>row.target_role==='merchant'?String(row.details?.businessCategory||''):''},
+          {label:'Business subcategory',value:(row:KycSubmission)=>row.target_role==='merchant'?String(row.details?.businessSubcategory==='Other'?row.details?.businessSubcategoryOther||'Other':row.details?.businessSubcategory||''):''},
           {label:'KYC status',value:(row:KycSubmission)=>row.status},
           {label:'Submitted at',value:(row:KycSubmission)=>row.submitted_at},
           {label:'Account created at',value:(row:KycSubmission)=>row.created_at}
@@ -657,8 +660,16 @@ export function KycPage() {
                         value={String(applicationDetails.businessName || profile?.business_name || '—')}
                       />
                       <Info
-                        label="Business type"
+                        label="Business format"
                         value={String(applicationDetails.businessType || profile?.business_type || '—')}
+                      />
+                      <Info
+                        label="Business category"
+                        value={String(applicationDetails.businessCategory || '—')}
+                      />
+                      <Info
+                        label="Business subcategory"
+                        value={String(applicationDetails.businessSubcategory === 'Other' ? applicationDetails.businessSubcategoryOther || 'Other' : applicationDetails.businessSubcategory || '—')}
                       />
                       <Info label="Business registration number" value={String(applicationDetails.businessRegNumber || profile?.tax_id || '—')} />
                       <Info label="Business address" value={String(applicationDetails.businessAddress || '—')} />
