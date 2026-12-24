@@ -32,6 +32,8 @@ test('Admin product pause remains separate from merchant availability', () => {
   assert.match(migration, /private\.matmove_marketplace_is_blocked\('product', id\)/);
   assert.match(migration, /Merchant availability has not been changed/);
   assert.match(page, /admin_paused/);
+  assert.match(page, /Shop orders/);
+  assert.match(page, /completedOrderTotal/);
   assert.match(page, /Merchant unavailable/);
   assert.match(page, /matmove_marketplace_admin_set_product_pause/);
 });
@@ -39,6 +41,8 @@ test('Admin product pause remains separate from merchant availability', () => {
 test('Marketplace snapshot and moderation RPCs enforce active Admin session and Marketplace permission', () => {
   assert.match(migration, /matmove_admin_session_valid\(\)/);
   assert.match(migration, /matmove_admin_can\('marketplace'\)/);
+  assert.match(migration, /count\(\*\) filter \(where lower\(coalesce\(status,''\)\) = 'completed'\)/);
+  assert.match(migration, /Only aggregate marketplace order counts are exposed/);
   assert.match(migration, /insert into public\.admin_audit_logs/);
   assert.match(migration, /revoke all on function public\.matmove_marketplace_admin_snapshot\(integer\) from public, anon, authenticated/);
   assert.match(migration, /revoke all on function public\.matmove_marketplace_admin_set_storefront_suspension[\s\S]*?from public, anon, authenticated/);
