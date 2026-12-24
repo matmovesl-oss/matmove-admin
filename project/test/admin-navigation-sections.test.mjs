@@ -8,6 +8,7 @@ const styles = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8'
 test('Admin navigation is grouped into compact expandable workspaces', () => {
   for (const label of [
     'Operations & Support',
+    'Marketplace & Commerce',
     'Finance & Wallets',
     'Customer Governance',
     'Compliance & Account Lifecycle',
@@ -18,7 +19,7 @@ test('Admin navigation is grouped into compact expandable workspaces', () => {
   ]) assert.ok(layout.includes(label), `missing workspace: ${label}`);
 
   for (const route of [
-    '/financials', '/civitas', '/loading-bonanza', '/cash-payments',
+    '/financials', '/civitas', '/loading-bonanza', '/cash-payments', '/marketplace',
     '/transactions', '/payouts', '/special', '/payroll',
     '/sports', '/games', '/events', '/customers', '/kyc', '/account-deletions', '/staff', '/app-releases',
   ]) assert.ok(layout.includes(`'${route}'`), `missing Admin route: ${route}`);
