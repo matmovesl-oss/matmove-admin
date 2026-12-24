@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, CheckCircle2, Download, MapPin, Package, RefreshCw,
+  AlertTriangle, CheckCircle2, Download, Package, RefreshCw,
   Search, ShieldCheck, ShoppingBag, Store, Truck, X,
 } from 'lucide-react';
 import AdminLayout from '@/components/AdminLayout';
@@ -89,7 +89,7 @@ function Metric({ label, value, detail, icon: Icon }: { label: string; value: nu
   </article>;
 }
 
-function Status({ tone, children }: { tone: 'green' | 'amber' | 'red' | 'blue' | 'slate'; children: React.ReactNode }) {
+function Status({ tone, children }: { tone: 'green' | 'amber' | 'red' | 'blue' | 'slate'; children: ReactNode }) {
   const styles = {
     green: 'bg-emerald-50 text-emerald-800',
     amber: 'bg-amber-50 text-amber-800',
