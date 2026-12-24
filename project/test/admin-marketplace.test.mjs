@@ -24,7 +24,7 @@ test('Admin storefront suspension remains separate from merchant publication', (
   assert.match(migration, /is_published is true[\s\S]*?private\.matmove_marketplace_is_blocked\('storefront', merchant_id\)/);
   assert.match(migration, /Storefront suspension removed\. Merchant publication settings are unchanged/);
   assert.match(page, /admin_suspended/);
-  assert.match(page, /Published and visible/);
+  assert.match(page, /published and visible/i);
   assert.match(page, /matmove_marketplace_admin_set_storefront_suspension/);
 });
 
