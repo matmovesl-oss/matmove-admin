@@ -52,7 +52,7 @@ async function database(){
 
 test('Notifications is an explicit independent staff assignment and a valid restricted landing page',()=>{
  assert.equal(PERMISSION_KEYS.length,33);assert.deepEqual(validPermissions(['notifications','notifications']),['notifications']);assert.deepEqual(validPermissions(['marketplace']),['marketplace']);assert.throws(()=>validPermissions(['notifications','owner']));
- const a={id:target,is_active:true,is_owner:false,permissions:['notifications','marketplace']};assert.equal(canAdminAccess(a,'notifications'),true);assert.equal(canAdminAccess(a,'marketplace'),true);for(const p of ['customers','kyc','financials','transactions','payouts','staff','dispatch'])assert.equal(canAdminAccess(a,p),false);assert.equal(homeFor(a),'/notifications');assert.equal(canAdminAccess({...a,is_active:false},'notifications'),false);assert.equal(canAdminAccess({...a,permissions:['customers']},'notifications'),false);assert.ok(SECTION_GROUPS.some(g=>g.items.some(i=>i[0]==='notifications')));
+ const a={id:target,is_active:true,is_owner:false,permissions:['notifications','marketplace']};assert.equal(canAdminAccess(a,'notifications'),true);assert.equal(canAdminAccess(a,'marketplace'),true);for(const p of ['customers','kyc','financials','transactions','payouts','staff','dispatch'])assert.equal(canAdminAccess(a,p),false);assert.equal(homeFor({...a,permissions:['notifications']}),'/notifications');assert.equal(canAdminAccess({...a,is_active:false},'notifications'),false);assert.equal(canAdminAccess({...a,permissions:['customers']},'notifications'),false);assert.ok(SECTION_GROUPS.some(g=>g.items.some(i=>i[0]==='notifications')));
 });
 test('additive SQL accepts notification grants without reviving removed staff or expanding existing access',async t=>{
  const f=await database();try{
@@ -62,7 +62,7 @@ test('additive SQL accepts notification grants without reviving removed staff or
   const state=async()=>{await f.pg.exec('reset role');return(await f.pg.query('select id,permissions,is_active,is_owner,removed_at from matmove_staff_access order by id')).rows;};
   const before=await state();await f.pg.exec(sql);await f.pg.exec(sql);assert.deepEqual(await state(),before);
   const save=async(permissions,actor=owner)=>{await f.session(actor);return f.rpc('matmove_staff_save',[actor,target,'staff@example.com','Notification Staff',permissions,'Communications',true,false]);};
-  await t.test('owner grants only notifications and the database denies unrelated sections',async()=>{
+  await t.test('owner grants explicit Notifications and Marketplace assignments and the database denies unrelated sections',async()=>{
    await save(['notifications','marketplace']);await f.session(target,'authenticated');assert.equal((await f.pg.query("select matmove_admin_can('notifications') yes,matmove_admin_can('marketplace') marketplace,matmove_admin_can('customers') no")).rows[0].yes,true);assert.equal((await f.pg.query("select matmove_admin_can('marketplace') marketplace")).rows[0].marketplace,true);assert.equal((await f.pg.query("select matmove_admin_can('customers') no")).rows[0].no,false);
   });
   await t.test('browser cannot forge the owner actor and non-owner service requests cannot assign privileges',async()=>{
