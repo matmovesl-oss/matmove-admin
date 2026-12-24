@@ -66,6 +66,8 @@ declare
   cap integer := least(greatest(coalesce(p_limit, 1000), 1), 1000);
   store_total bigint;
   product_total bigint;
+  order_total bigint;
+  completed_order_total bigint;
   store_rows jsonb;
   product_rows jsonb;
 begin
@@ -78,6 +80,13 @@ begin
 
   select count(*) into store_total from public.merchant_storefronts;
   select count(*) into product_total from public.products;
+
+  -- Only aggregate marketplace order counts are exposed; customer/order fields remain private.
+  select
+    count(*),
+    count(*) filter (where lower(coalesce(status,'')) = 'completed')
+  into order_total, completed_order_total
+  from public.app_orders;
 
   select coalesce(jsonb_agg(to_jsonb(storefront_rows) order by storefront_rows.created_at desc), '[]'::jsonb)
   into store_rows
@@ -137,7 +146,9 @@ begin
     'storefronts', store_rows,
     'products', product_rows,
     'storefront_total', store_total,
-    'product_total', product_total
+    'product_total', product_total,
+    'order_total', order_total,
+    'completed_order_total', completed_order_total
   );
 end;
 $function$;
