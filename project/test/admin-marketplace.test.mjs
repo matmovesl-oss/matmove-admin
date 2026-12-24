@@ -4,12 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const read = (path) => readFile(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
-const [permissions, layout, app, page, migration] = await Promise.all([
+const [permissions, layout, app, page, migration, staffPermissionMigration] = await Promise.all([
   read('../shared/admin-permissions.js'),
   read('../src/components/AdminLayout.tsx'),
   read('../src/App.tsx'),
   read('../src/pages/MarketplacePage.tsx'),
   read('../supabase/migrations/20261224080649_matmove_admin_marketplace_management_v1.sql'),
+  read('../supabase/migrations/20261224081900_matmove_admin_marketplace_staff_permission_v1.sql'),
 ]);
 
 test('Marketplace is a separately assignable Admin permission and a staff-gated route', () => {
@@ -50,6 +51,12 @@ test('Marketplace snapshot and moderation RPCs enforce active Admin session and 
   assert.match(migration, /grant execute on function public\.matmove_marketplace_admin_snapshot\(integer\) to authenticated/);
   assert.match(migration, /enable row level security/);
   assert.match(migration, /revoke all on table private\.matmove_marketplace_moderation from public, anon, authenticated/);
+});
+
+test('Marketplace is included in the database staff whitelist as the 33rd assignment', () => {
+  assert.match(staffPermissionMigration, /jsonb_array_length\(p_permissions\) between 1 and 33/);
+  assert.match(staffPermissionMigration, /'dashboard','dispatch','orders','marketplace','concierge'/);
+  assert.match(staffPermissionMigration, /customers\.payroll_conversion/);
 });
 
 test('Marketplace exports do not include customer contact, delivery address or payment identifiers', () => {
