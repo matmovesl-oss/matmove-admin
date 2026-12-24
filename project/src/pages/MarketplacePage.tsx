@@ -46,6 +46,8 @@ type Snapshot = {
   products: ProductRow[];
   storefront_total: number;
   product_total: number;
+  order_total: number;
+  completed_order_total: number;
 };
 type ModerationTarget = { type: 'storefront' | 'product'; id: string; label: string; enable: boolean };
 
@@ -111,6 +113,8 @@ export default function MarketplacePage() {
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [storeTotal, setStoreTotal] = useState(0);
   const [productTotal, setProductTotal] = useState(0);
+  const [orderTotal, setOrderTotal] = useState(0);
+  const [completedOrderTotal, setCompletedOrderTotal] = useState(0);
   const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -140,6 +144,8 @@ export default function MarketplacePage() {
       setProducts(snapshot.products);
       setStoreTotal(Number(snapshot.storefront_total) || snapshot.storefronts.length);
       setProductTotal(Number(snapshot.product_total) || snapshot.products.length);
+      setOrderTotal(Number(snapshot.order_total) || 0);
+      setCompletedOrderTotal(Number(snapshot.completed_order_total) || 0);
       setTruncated(
         (Number(snapshot.storefront_total) || snapshot.storefronts.length) > snapshot.storefronts.length
         || (Number(snapshot.product_total) || snapshot.products.length) > snapshot.products.length
@@ -291,11 +297,12 @@ export default function MarketplacePage() {
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Metric label="Storefronts" value={storeTotal} detail={liveStores + ' published and visible'} icon={Store}/>
         <Metric label="Admin holds" value={suspendedStores} detail="Storefronts suspended by Admin" icon={ShieldCheck}/>
         <Metric label="Delivery-enabled stores" value={deliveryStores} detail="Merchant-declared delivery coverage" icon={Truck}/>
         <Metric label="Product catalogue" value={productTotal} detail={availableProducts + ' available · ' + pausedProducts + ' on Admin hold'} icon={Package}/>
+        <Metric label="Shop orders" value={orderTotal} detail={completedOrderTotal + " completed"} icon={ShoppingBag}/>
       </div>
 
       {truncated && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">Showing the latest 1,000 storefronts and 1,000 products. The totals above are exact; reports and exports cover the loaded records.</p>}
